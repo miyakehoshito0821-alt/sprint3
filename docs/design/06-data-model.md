@@ -235,7 +235,7 @@ stateDiagram-v2
 | tool_calls | integer | NO | 0 | CHECK (0〜300) | ツール呼び出しの回数 | R-08-8, GR-06 |
 | tokens_total | bigint | NO | 0 | CHECK (>= 0) | LLM のトークンの累計（入力と出力の合計） | R-08-8, GR-07 |
 | failure_code | text | YES | null | CHECK (in 'LLM_API_ERROR', 'FILE_UNREADABLE', 'ROW_LIMIT', 'CANCELLED', 'TIMEOUT', 'TOOL_CALL_LIMIT', 'TOKEN_LIMIT', 'BUDGET_LIMIT', 'INTERRUPTED')。status = '失敗' のとき NOT NULL、それ以外は null | 失敗の理由（S-03.E-16 の文言は 04-screens.md の表）。BUDGET_LIMIT は GR-09 の安全網で、画面の文言は「上限到達（費用 $20）」。INTERRUPTED はサーバーの再起動で中断した実行（JOB-02） | R-08-1, R-08-8, JOB-02 |
-| failure_detail | text | YES | null | | 失敗の詳細（開けなかったファイル名など、文言に差し込む値） | R-08-1 |
+| failure_detail | text | YES | null | | 失敗の詳細。文言に差し込む値で、FILE_UNREADABLE は開けなかったファイル名、それ以外は null | R-08-1 |
 | trace_path | text | NO | — | UNIQUE | トレースファイルの保存先 | R-14-1 |
 | cancel_requested | boolean | NO | false | | 中止の要求（API-13 が書き、JOB-01 が見て止まる） | R-08-5 |
 | started_by | uuid | NO | — | FK → T-01.id | 実行を始めた利用者 | N-10 |

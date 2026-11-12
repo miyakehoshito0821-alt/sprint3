@@ -17,7 +17,7 @@
 | 6 | L4 データモデル | 06-data-model.md | 済 | — | 2026-11-12 |
 | 7 | L4 API・IPO 契約 | 07-api-ipo.md | 済 | — | 2026-11-12 |
 | 8 | L4 インフラ・実行環境 | 08-infrastructure.md | 済 | 実装設計レビュー 済（2026-11-12） | 2026-11-12 |
-| 9 | 検証設計 | 09-verification.md | 未 | | |
+| 9 | 検証設計 | 09-verification.md | 済 | — | 2026-11-12 |
 
 段の合意: 2026-11-12
 立てなかった段とその理由: 認可モデル — 役割が引合担当の 1 つだけで権限差が無い（ADR-002）／コマンド体系・外部公開 API — 利用者に見える表面は画面だけ
@@ -44,7 +44,7 @@
 | `T-` | テーブル（`T-03.status` でカラム） | データモデル設計書 | `T-10` |
 | `AG-` | エージェント | エージェント設計書 §1 | `AG-01` |
 | `TOOL-` / `GR-` / `EVAL-` | ツール / ガードレール / 評価シナリオ | エージェント設計書 Part 2 | `TOOL-03` |
-| `TC-` | テストケース | 検証設計書 | `TC-12` |
+| `TC-` | テストケース | 検証設計書 | `TC-012`（3 桁） |
 | `ADR-` | 決定記録 | `docs/decisions/` | `ADR-001` |
 
 L3・L4 の接頭辞は、段を導出したあとに足す。
@@ -56,38 +56,37 @@ L3・L4 の接頭辞は、段を導出したあとに足す。
 | J- | F- | S- / CMD- | API- | T- | TC- | 備考 |
 |----|----|-----------|------|----|-----|------|
 | J-01-1 | — | — | — | — | — | 製品外（引合メールの受信。メールボックスの監視は範囲外） |
-| J-01-2 | F-01, F-02, F-03, F-04 | S-01, S-02, S-03 | API-01〜API-06, API-08〜API-10 | T-01, T-02, T-03, T-04, T-14 | | |
-| J-01-3 | F-05, F-06, F-07, F-08, F-14 | S-03, S-04 | API-06, API-11〜API-13, JOB-01, JOB-02 | T-04〜T-12, T-16 | | |
-| J-01-4 | F-09, F-10 | S-04 | API-14〜API-17, API-19, API-20 | T-09〜T-14 | | |
-| J-01-5 | F-06, F-10, F-11 | S-04 | API-17, API-18 | T-10, T-13 | | 確認自体は製品外。要確認・警告の表示と手動修正は製品内 |
-| J-01-6 | F-04, F-12, F-13 | S-02, S-03, S-04 | API-04, API-21〜API-23 | T-03, T-14, T-15 | | |
-| J-01-7 | F-16 | S-05 | API-24 | T-03 | | 室長への受け渡しと顧客への回答は製品外。製品は月次集計のみ（Scope 2） |
-| —（§6 機密情報） | F-15 | S-02, S-03 | API-07 | T-03〜T-15（CASCADE） | | 由来はジャーニーでなく 01-request.md §6 |
+| J-01-2 | F-01, F-02, F-03, F-04 | S-01, S-02, S-03 | API-01〜API-06, API-08〜API-10 | T-01, T-02, T-03, T-04, T-14 | TC-001〜TC-020, TC-144 | |
+| J-01-3 | F-05, F-06, F-07, F-08, F-14 | S-03, S-04 | API-06, API-11〜API-13, JOB-01, JOB-02 | T-04〜T-12, T-16 | TC-021〜TC-048, TC-070〜TC-072, TC-111, TC-112, TC-113, TC-114, TC-115, TC-116, TC-117, TC-118, TC-119, TC-120, TC-121, TC-122 | |
+| J-01-4 | F-09, F-10 | S-04 | API-14〜API-17, API-19, API-20 | T-09〜T-14 | TC-049〜TC-057, TC-144 | |
+| J-01-5 | F-06, F-10, F-11 | S-04 | API-17, API-18 | T-10, T-13 | TC-031〜TC-038, TC-053〜TC-059, TC-144 | 確認自体は製品外。要確認・警告の表示と手動修正は製品内 |
+| J-01-6 | F-04, F-12, F-13 | S-02, S-03, S-04 | API-04, API-21〜API-23 | T-03, T-14, T-15 | TC-016〜TC-020, TC-060〜TC-069, TC-144 | |
+| J-01-7 | F-16 | S-05 | API-24 | T-03 | TC-076〜TC-078 | 室長への受け渡しと顧客への回答は製品外。製品は月次集計のみ（Scope 2） |
+| —（§6 機密情報） | F-15 | S-02, S-03 | API-07 | T-03〜T-15（CASCADE） | TC-073〜TC-075 | 由来はジャーニーでなく 01-request.md §6 |
 
 ### 非機能要件
 
 | N- | 実現する文書・項目 | 検証 TC- |
 |----|-------------------|---------|
-| N-01 | 03-agent.md GR-11（抽出 4 並行）、07-api-ipo.md JOB-01、08-infrastructure.md §9 | 検証設計で埋める |
-| N-02 | 07-api-ipo.md API-14〜API-17（表の一括取得・詳細の遅延取得・差分の応答）、06-data-model.md §4 | 検証設計で埋める |
-| N-03 | 07-api-ipo.md API-11（同時 3 案件）、06-data-model.md §4（実行中の部分インデックス） | 検証設計で埋める |
-| N-04 | 07-api-ipo.md API-09、03-agent.md TOOL-10（ROW_LIMIT） | 検証設計で埋める |
-| N-05 | 03-agent.md Part 2（抽出・検証・自己修正）、EVAL-01〜EVAL-05 | 検証設計で埋める |
-| N-06 | 03-agent.md TOOL-12 (iv)、EVAL-01〜EVAL-05 | 検証設計で埋める |
-| N-07 | 07-api-ipo.md 冒頭（認証・書き込みの守り）、06-data-model.md T-01, T-02、08-infrastructure.md §3 | 検証設計で埋める |
-| N-08 | 03-agent.md GR-01, GR-04、08-infrastructure.md §3 | 検証設計で埋める |
-| N-09 | 03-agent.md 実行の記録、07-api-ipo.md JOB-01、08-infrastructure.md §7 | 検証設計で埋める |
-| N-10 | 06-data-model.md T-13, T-14、07-api-ipo.md 各操作の Process | 検証設計で埋める |
-| N-11 | 07-api-ipo.md API-23（確定済みだけ）、04-screens.md S-04.E-24 | 検証設計で埋める |
-| N-12 | 07-api-ipo.md API-07、06-data-model.md §6、08-infrastructure.md §6・§7 | 検証設計で埋める |
-| N-13 | 04-screens.md（PC のみ、幅 1280px 以上） | 検証設計で埋める |
-| N-14 | 08-infrastructure.md §1・§3 | 検証設計で埋める |
+| N-01 | 03-agent.md GR-11（抽出 4 並行）、07-api-ipo.md JOB-01、08-infrastructure.md §9 | TC-097 |
+| N-02 | 07-api-ipo.md API-14〜API-17（表の一括取得・詳細の遅延取得・差分の応答）、06-data-model.md §4 | TC-098 |
+| N-03 | 07-api-ipo.md API-11（同時 3 案件）、06-data-model.md §4（実行中の部分インデックス） | TC-099 |
+| N-04 | 07-api-ipo.md API-09、03-agent.md TOOL-10（ROW_LIMIT） | TC-100 |
+| N-05 | 03-agent.md Part 2（抽出・検証・自己修正）、EVAL-01〜EVAL-05 | TC-101 |
+| N-06 | 03-agent.md TOOL-12 (iv)、EVAL-01〜EVAL-05 | TC-102 |
+| N-07 | 07-api-ipo.md 冒頭（認証・書き込みの守り）、06-data-model.md T-01, T-02、08-infrastructure.md §3 | TC-103 |
+| N-08 | 03-agent.md GR-01, GR-04、08-infrastructure.md §3 | TC-104 |
+| N-09 | 03-agent.md 実行の記録、07-api-ipo.md JOB-01、08-infrastructure.md §7 | TC-105 |
+| N-10 | 06-data-model.md T-13, T-14、07-api-ipo.md 各操作の Process | TC-106 |
+| N-11 | 07-api-ipo.md API-23（確定済みだけ）、04-screens.md S-04.E-24 | TC-107 |
+| N-12 | 07-api-ipo.md API-07、06-data-model.md §6、08-infrastructure.md §6・§7 | TC-108 |
+| N-13 | 04-screens.md（PC のみ、幅 1280px 以上） | TC-109 |
+| N-14 | 08-infrastructure.md §1・§3 | TC-110 |
 
 ## 4. 保留リンク
 
 | 参照元 | 参照している ID | 埋める段 |
 |--------|---------------|---------|
-| 03-agent.md Part 2 評価シナリオ EVAL-01〜EVAL-12 | TC- | 検証設計 |
 
 ## 5. ゲートと決定の記録
 
