@@ -16,7 +16,7 @@
 | 5 | L4 ツール定義・ガードレール・評価シナリオ | 03-agent.md Part 2 | 済 | — | 2026-11-12 |
 | 6 | L4 データモデル | 06-data-model.md | 済 | — | 2026-11-12 |
 | 7 | L4 API・IPO 契約 | 07-api-ipo.md | 済 | — | 2026-11-12 |
-| 8 | L4 インフラ・実行環境 | 08-infrastructure.md | 未 | | |
+| 8 | L4 インフラ・実行環境 | 08-infrastructure.md | 済 | | 2026-11-12 |
 | 9 | 検証設計 | 09-verification.md | 未 | | |
 
 段の合意: 2026-11-12
@@ -40,6 +40,7 @@
 | `S-` / `E-` | 画面 / 画面上の要素（S-00 は共通ヘッダー） | 画面設計書 | `S-04.E-11` |
 | `API-` / `JOB-` | 操作 / 背景の処理 | API・IPO 契約書 | `API-17`, `JOB-01` |
 | `E-…`（コード） | エラーコード | API・IPO 契約書 冒頭 | `E-STALE` |
+| `ENV-` | 環境 | インフラ・実行環境設計書 §2 | `ENV-01` |
 | `T-` | テーブル（`T-03.status` でカラム） | データモデル設計書 | `T-10` |
 | `AG-` | エージェント | エージェント設計書 §1 | `AG-01` |
 | `TOOL-` / `GR-` / `EVAL-` | ツール / ガードレール / 評価シナリオ | エージェント設計書 Part 2 | `TOOL-03` |
@@ -67,13 +68,25 @@ L3・L4 の接頭辞は、段を導出したあとに足す。
 
 | N- | 実現する文書・項目 | 検証 TC- |
 |----|-------------------|---------|
-| N-01 〜 N-14 | L3・L4 の段で埋める | 検証設計で埋める |
+| N-01 | 03-agent.md GR-11（抽出 4 並行）、07-api-ipo.md JOB-01、08-infrastructure.md §9 | 検証設計で埋める |
+| N-02 | 07-api-ipo.md API-14〜API-17（表の一括取得・詳細の遅延取得・差分の応答）、06-data-model.md §4 | 検証設計で埋める |
+| N-03 | 07-api-ipo.md API-11（同時 3 案件）、06-data-model.md §4（実行中の部分インデックス） | 検証設計で埋める |
+| N-04 | 07-api-ipo.md API-09、03-agent.md TOOL-10（ROW_LIMIT） | 検証設計で埋める |
+| N-05 | 03-agent.md Part 2（抽出・検証・自己修正）、EVAL-01〜EVAL-05 | 検証設計で埋める |
+| N-06 | 03-agent.md TOOL-12 (iv)、EVAL-01〜EVAL-05 | 検証設計で埋める |
+| N-07 | 07-api-ipo.md 冒頭（認証・書き込みの守り）、06-data-model.md T-01, T-02、08-infrastructure.md §3 | 検証設計で埋める |
+| N-08 | 03-agent.md GR-01, GR-04、08-infrastructure.md §3 | 検証設計で埋める |
+| N-09 | 03-agent.md 実行の記録、07-api-ipo.md JOB-01、08-infrastructure.md §7 | 検証設計で埋める |
+| N-10 | 06-data-model.md T-13, T-14、07-api-ipo.md 各操作の Process | 検証設計で埋める |
+| N-11 | 07-api-ipo.md API-23（確定済みだけ）、04-screens.md S-04.E-24 | 検証設計で埋める |
+| N-12 | 07-api-ipo.md API-07、06-data-model.md §6、08-infrastructure.md §6・§7 | 検証設計で埋める |
+| N-13 | 04-screens.md（PC のみ、幅 1280px 以上） | 検証設計で埋める |
+| N-14 | 08-infrastructure.md §1・§3 | 検証設計で埋める |
 
 ## 4. 保留リンク
 
 | 参照元 | 参照している ID | 埋める段 |
 |--------|---------------|---------|
-| 03-agent.md Part 2 実行の記録（トレースの置き場所）、GR-04（ネットワーク設定） | ENV- | L4 インフラ・実行環境 |
 | 03-agent.md Part 2 評価シナリオ EVAL-01〜EVAL-12 | TC- | 検証設計 |
 
 ## 5. ゲートと決定の記録
