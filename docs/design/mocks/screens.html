@@ -1,0 +1,885 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>引合書整理 — 画面モック</title>
+<!--
+  画面モック（L3 画面構成）。ダミーデータとダミー動作だけで動く。サーバーには繋がない。
+  Tailwind: https://tailwindcss.com/docs/installation/play-cdn （モック専用。4.3.5 は公開から 2 週間未満のため 4.3.3 に固定）
+  テーマ変数: https://ui.shadcn.com/docs/theming の変数名をそのまま使う。値はこのプロダクト用に選んだもの。
+-->
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.3"></script>
+<style type="text/tailwindcss">
+  :root {
+    /* main = 鋼の青（色相 245） / error = 赤（色相 27）。要確認の黄は利用者の指定（方針の例外、§3 に記録） */
+    --radius: 0.375rem;
+    --background: oklch(0.985 0.004 245);
+    --foreground: oklch(0.24 0.02 245);
+    --card: oklch(0.995 0.002 245);
+    --card-foreground: oklch(0.24 0.02 245);
+    --popover: oklch(0.995 0.002 245);
+    --popover-foreground: oklch(0.24 0.02 245);
+    --primary: oklch(0.42 0.09 245);
+    --primary-foreground: oklch(0.985 0.004 245);
+    --secondary: oklch(0.95 0.012 245);
+    --secondary-foreground: oklch(0.30 0.05 245);
+    --muted: oklch(0.955 0.008 245);
+    --muted-foreground: oklch(0.50 0.02 245);
+    --accent: oklch(0.93 0.025 245);
+    --accent-foreground: oklch(0.30 0.06 245);
+    --destructive: oklch(0.55 0.20 27);
+    --border: oklch(0.90 0.012 245);
+    --input: oklch(0.86 0.015 245);
+    --ring: oklch(0.55 0.09 245);
+    /* 判定の色（セル背景） */
+    --judge-ok: oklch(0.995 0.002 245);
+    --judge-check: oklch(0.95 0.07 95);
+    --judge-check-foreground: oklch(0.42 0.09 80);
+    --judge-warn: oklch(0.94 0.045 27);
+    --judge-warn-foreground: oklch(0.48 0.17 27);
+    --font-body: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif;
+    --font-num: "Roboto Mono", ui-monospace, "SFMono-Regular", monospace;
+  }
+  @theme inline {
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-destructive: var(--destructive);
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+    --color-judge-ok: var(--judge-ok);
+    --color-judge-check: var(--judge-check);
+    --color-judge-check-foreground: var(--judge-check-foreground);
+    --color-judge-warn: var(--judge-warn);
+    --color-judge-warn-foreground: var(--judge-warn-foreground);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --font-sans: var(--font-body);
+    --font-mono: var(--font-num);
+  }
+  @layer base {
+    body { @apply bg-background text-foreground font-sans text-sm antialiased; }
+    .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+  }
+  @layer components {
+    /* 部品 1 つにクラス 1 つ。右のコメントは対応する shadcn/ui の部品。
+       Tailwind v4 では自作クラスを @apply できないため、共通部分は複数のセレクタにまとめて書く */
+    .btn-primary, .btn-outline, .btn-ghost, .btn-destructive { @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md text-sm font-medium h-9 px-4 transition-colors disabled:pointer-events-none disabled:opacity-50 cursor-pointer; }
+    .btn-primary { @apply bg-primary text-primary-foreground hover:bg-primary/90; }            /* <Button> */
+    .btn-outline { @apply border border-input bg-card hover:bg-accent hover:text-accent-foreground; } /* <Button variant="outline"> */
+    .btn-ghost { @apply hover:bg-accent hover:text-accent-foreground; }                         /* <Button variant="ghost"> */
+    .btn-destructive { @apply bg-destructive text-white hover:bg-destructive/90; }              /* <Button variant="destructive"> */
+    .btn-sm { @apply h-8 px-3 text-xs; }                                                         /* size="sm" */
+    .input { @apply h-9 w-full rounded-md border border-input bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:border-ring disabled:opacity-60 disabled:bg-muted; } /* <Input> */
+    .textarea { @apply w-full rounded-md border border-input bg-card px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50; } /* <Textarea> */
+    .label { @apply text-sm font-medium; }                                                       /* <Label> */
+    .field-error { @apply text-xs text-destructive mt-1; }
+    .card { @apply rounded-lg border border-border bg-card text-card-foreground; }               /* <Card> */
+    .card-head { @apply px-5 pt-4 pb-2 flex items-center justify-between; }
+    .card-title { @apply text-base font-semibold; }
+    .card-body { @apply px-5 pb-5; }
+    .badge-secondary, .badge-primary, .badge-outline, .badge-warn, .badge-check { @apply inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap; } /* <Badge> */
+    .badge-secondary { @apply border-transparent bg-secondary text-secondary-foreground; }
+    .badge-primary { @apply border-transparent bg-primary text-primary-foreground; }
+    .badge-outline { @apply border-border text-foreground; }
+    .badge-warn { @apply border-transparent bg-judge-warn text-judge-warn-foreground; }
+    .badge-check { @apply border-transparent bg-judge-check text-judge-check-foreground; }
+    .table { @apply w-full caption-bottom text-sm; }                                              /* <Table> */
+    .table th { @apply h-9 px-2 text-left align-middle font-medium text-muted-foreground border-b border-border whitespace-nowrap bg-muted; }
+    .table td { @apply px-2 py-2 align-middle border-b border-border; }
+    .table tbody tr:hover { @apply bg-muted/60; }
+    .notice-info, .notice-warn { @apply rounded-md border px-4 py-3 text-sm flex gap-3 items-start; } /* <Alert> */
+    .notice-info { @apply border-border bg-secondary text-secondary-foreground; }
+    .notice-warn { @apply border-destructive/30 bg-judge-warn text-judge-warn-foreground; }
+    .dialog-backdrop { @apply fixed inset-0 z-40 bg-foreground/40 flex items-center justify-center; } /* <Dialog> */
+    .dialog { @apply w-full max-w-lg rounded-lg border border-border bg-popover text-popover-foreground shadow-lg p-6; }
+    .dialog-title { @apply text-lg font-semibold mb-1; }
+    .dialog-desc { @apply text-sm text-muted-foreground mb-4; }
+    .tab, .tab-active { @apply inline-flex items-center px-3 h-8 rounded-md text-sm; }
+    .tab { @apply text-muted-foreground hover:text-foreground; }
+    .tab-active { @apply bg-secondary text-foreground; }
+    .dropzone { @apply rounded-md border border-dashed border-input bg-muted px-4 py-5 text-center text-sm text-muted-foreground; }
+    .cell { @apply px-2 py-1.5 border-b border-r border-border whitespace-nowrap cursor-pointer relative; }
+    .cell-ok { @apply bg-judge-ok; }
+    .cell-check { @apply bg-judge-check; }
+    .cell-warn { @apply bg-judge-warn; }
+    .cell-done { @apply bg-judge-ok; box-shadow: inset 3px 0 0 var(--primary); }
+    .cell-selected { outline: 2px solid var(--ring); outline-offset: -2px; }
+    .mark-auto, .mark-manual { @apply text-[10px] leading-none rounded-sm px-1 ml-1 align-top; }
+    .mark-auto { @apply bg-primary text-primary-foreground; }
+    .mark-manual { @apply bg-secondary text-secondary-foreground border border-border; }
+    /* シグネチャ要素: 確定までの残り件数 */
+    .remain { @apply flex items-center gap-3 rounded-lg border border-border bg-card pl-4 pr-2 py-1.5; }
+    .remain-num { @apply text-3xl font-semibold leading-none; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+  }
+</style>
+<style>
+  .hidden { display: none; }
+  /* 確認用メニュー（本番には出ない。製品のトークンを使わない） */
+  [data-review-aid] { font-family: system-ui, sans-serif; }
+  .ra-btn { position: fixed; right: 20px; bottom: 20px; z-index: 60; background: #1f2328; color: #f5f5f5; border: 2px dashed #9aa0a6; border-radius: 999px; padding: 10px 18px; text-align: left; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+  .ra-btn b { display: block; font-size: 14px; }
+  .ra-btn span { display: block; font-size: 11px; opacity: .8; }
+  .ra-callout { position: fixed; right: 20px; bottom: 86px; z-index: 60; max-width: 280px; background: #fff8c5; color: #3b2f00; border: 1px solid #d4a72c; border-radius: 8px; padding: 10px 12px; font-size: 12px; }
+  .ra-panel { position: fixed; right: 20px; bottom: 86px; z-index: 61; width: 420px; max-height: 75vh; overflow: auto; background: #1f2328; color: #e6e6e6; border: 2px dashed #9aa0a6; border-radius: 10px; padding: 14px 16px; font-size: 12px; }
+  .ra-panel h3 { font-size: 13px; font-weight: 700; margin: 12px 0 6px; color: #fff; }
+  .ra-panel h2 { font-size: 14px; font-weight: 700; color: #fff; }
+  .ra-panel button { background: #33383f; color: #eee; border: 1px solid #555; border-radius: 6px; padding: 3px 8px; margin: 2px 2px 2px 0; cursor: pointer; font-size: 12px; }
+  .ra-panel button.on { background: #e6e6e6; color: #1f2328; }
+  .ra-panel table { width: 100%; border-collapse: collapse; }
+  .ra-panel td { border-top: 1px solid #3a3f46; padding: 3px 4px; vertical-align: top; }
+</style>
+</head>
+<body>
+
+<!-- S-00 共通ヘッダー（S-01 以外の全画面） -->
+<header id="app-header" class="hidden sticky top-0 z-30 border-b border-border bg-card">
+  <div class="mx-auto flex h-14 max-w-[1440px] items-center gap-6 px-6">
+    <div class="font-semibold tracking-wide text-primary" data-id="S-00.E-01">引合書整理</div>
+    <nav class="flex gap-1">
+      <a href="#S-02" class="tab" data-id="S-00.E-02" data-nav="S-02" data-f="F-04">案件一覧</a>
+      <a href="#S-05" class="tab" data-id="S-00.E-03" data-nav="S-05" data-f="F-16">月次集計</a>
+    </nav>
+    <div class="ml-auto flex items-center gap-3 text-sm">
+      <span class="text-muted-foreground" data-id="S-00.E-04">山田 太郎</span>
+      <button class="btn-ghost btn-sm" data-id="S-00.E-05" data-f="F-01" onclick="logout()">ログアウト</button>
+    </div>
+  </div>
+</header>
+
+<main class="mx-auto max-w-[1440px] px-6 py-6">
+
+<!-- ================= S-01 ログイン ================= -->
+<section id="S-01" class="screen hidden">
+  <div class="mx-auto mt-24 w-full max-w-sm">
+    <div class="mb-6 text-center">
+      <div class="text-xl font-semibold text-primary" data-id="S-01.E-05">引合書整理</div>
+      <div class="mt-1 text-muted-foreground" data-id="S-01.E-07">T社 鋼管室</div>
+    </div>
+    <div class="card p-6">
+      <div class="notice-warn mb-4 hidden" data-id="S-01.E-04" id="login-error">ユーザー名またはパスワードが違います</div>
+      <div class="notice-info mb-4 hidden" data-id="S-01.E-06" id="login-expired">ログインの有効期間（8 時間）が切れました。もう一度ログインしてください</div>
+      <label class="label" for="login-user">ユーザー名</label>
+      <input class="input mt-1.5 mb-4" id="login-user" value="yamada" data-id="S-01.E-01" data-f="F-01" />
+      <label class="label" for="login-pass">パスワード</label>
+      <input class="input mt-1.5 mb-6" id="login-pass" type="password" value="password" data-id="S-01.E-02" data-f="F-01" />
+      <button class="btn-primary w-full" data-id="S-01.E-03" data-f="F-01" onclick="login()">ログイン</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= S-02 案件一覧 ================= -->
+<section id="S-02" class="screen hidden">
+  <div class="mb-5 flex items-end justify-between">
+    <div>
+      <h1 class="text-xl font-semibold" data-id="S-02.E-21">案件一覧</h1>
+      <p class="mt-1 text-muted-foreground">回答期限の近い順に並んでいます</p>
+    </div>
+    <button class="btn-primary" data-id="S-02.E-01" data-f="F-02" onclick="openCreate()">＋ 新規案件</button>
+  </div>
+  <div class="mb-3 flex gap-3">
+    <select class="input w-48" id="f-status" data-id="S-02.E-02" data-f="F-04" onchange="renderList()">
+      <option value="">すべての状態</option>
+      <option>未実行</option><option>実行中</option><option>確認中</option><option>失敗</option><option>確定済み</option>
+    </select>
+    <input class="input w-72" id="f-search" placeholder="案件名で検索" data-id="S-02.E-03" data-f="F-04" oninput="renderList()" />
+  </div>
+  <div class="card overflow-hidden" id="list-wrap">
+    <table class="table" data-id="S-02.E-04" data-f="F-04">
+      <thead><tr>
+        <th>案件名</th><th>受領日</th><th>回答期限</th><th>状態</th><th class="text-right">経過時間</th><th>期限</th><th class="w-20"></th>
+      </tr></thead>
+      <tbody id="list-body"></tbody>
+    </table>
+    <div class="hidden px-6 py-14 text-center" id="list-empty" data-id="S-02.E-10">
+      <div class="font-medium">案件はまだありません</div>
+      <div class="mt-1 text-muted-foreground">「新規案件」から、引合の書類一式を登録してください</div>
+    </div>
+    <div class="hidden px-6 py-14 text-center text-muted-foreground" id="list-nohit" data-id="S-02.E-19">条件に合う案件はありません</div>
+    <div class="hidden px-6 py-14 text-center text-muted-foreground" id="list-loading" data-id="S-02.E-20">読み込み中…</div>
+    <div class="hidden px-6 py-14 text-center text-judge-warn-foreground" id="list-error" data-id="S-02.E-22">一覧を取得できませんでした。再読み込みしてください</div>
+  </div>
+</section>
+
+<!-- ================= S-03 案件詳細 ================= -->
+<section id="S-03" class="screen hidden">
+  <div class="card hidden mb-4 px-6 py-10 text-center text-muted-foreground" id="d-loading" data-id="S-03.E-26">読み込み中…</div>
+  <a href="#S-02" class="text-sm text-muted-foreground hover:text-foreground" data-id="S-03.E-01">← 案件一覧</a>
+  <div class="mt-2 mb-5 flex items-center gap-3">
+    <h1 class="text-xl font-semibold" id="d-title" data-id="S-03.E-25">—</h1>
+    <span id="d-status" data-id="S-03.E-05" data-f="F-04"></span>
+    <button class="btn-ghost btn-sm ml-auto text-destructive" id="d-delete" data-id="S-03.E-22" data-f="F-15" onclick="openDelete(state.caseId)">案件を削除</button>
+  </div>
+
+  <div class="grid grid-cols-[1fr_380px] gap-5">
+    <div class="flex flex-col gap-5">
+      <!-- 実行 -->
+      <div class="card" id="run-card">
+        <div class="card-head"><div class="card-title">エージェントの実行</div></div>
+        <div class="card-body" id="run-body"></div>
+      </div>
+      <!-- 書類 -->
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">書類</div>
+          <span class="text-xs text-muted-foreground">.xlsx / .pdf / .eml ・ 1 ファイル 20MB まで ・ 20 ファイルまで</span>
+        </div>
+        <div class="card-body">
+          <div class="notice-warn mb-3 hidden" id="d-rerun" data-id="S-03.E-11" data-f="F-03">書類が変更されたため再実行が必要です。再実行が完了するまで確定できません</div>
+          <div class="field-error mb-2 hidden" id="d-upload-error" data-id="S-03.E-10" data-f="F-03"></div>
+          <div class="dropzone mb-3" id="d-drop" data-id="S-03.E-07" data-f="F-03">
+            ここに書類をドロップ、または <button class="btn-outline btn-sm ml-1" onclick="addDocDemo()">ファイルを選ぶ</button>
+            <div class="mt-2 text-xs">（モック: 「ファイルを選ぶ」でサンプルの書類が 1 つ増えます。<button class="underline" onclick="addBadDoc()">非対応の形式を試す</button>）</div>
+          </div>
+          <table class="table" data-id="S-03.E-08" data-f="F-03">
+            <thead><tr><th>ファイル名</th><th>形式</th><th class="text-right">サイズ</th><th>読み込み</th><th class="w-16"></th></tr></thead>
+            <tbody id="d-docs"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-5">
+      <!-- 案件情報 -->
+      <div class="card">
+        <div class="card-head"><div class="card-title">案件情報</div></div>
+        <div class="card-body">
+          <label class="label" for="d-name">案件名</label>
+          <input class="input mt-1.5" id="d-name" data-id="S-03.E-02" data-f="F-02" />
+          <div class="field-error hidden" id="d-name-error" data-id="S-03.E-24"></div>
+          <label class="label mt-4 block" for="d-recv">受領日</label>
+          <input class="input mt-1.5" type="date" id="d-recv" data-id="S-03.E-03" data-f="F-02" oninput="previewDeadline('d-recv','d-deadline')" />
+          <div class="mt-4 text-sm"><span class="text-muted-foreground">回答期限</span> <span class="num ml-2 font-medium" id="d-deadline" data-id="S-03.E-04" data-f="F-02"></span><span class="ml-1 text-xs text-muted-foreground">（受領日の翌日から土日を除いて 3 日目）</span></div>
+          <div class="mt-4 flex items-center gap-2">
+            <button class="btn-outline btn-sm" id="d-save" data-id="S-03.E-06" data-f="F-02" onclick="saveInfo()">変更を保存</button>
+            <span class="text-xs text-muted-foreground" id="d-info-lock"></span>
+          </div>
+        </div>
+      </div>
+      <!-- 版の履歴 -->
+      <div class="card">
+        <div class="card-head"><div class="card-title">確定の履歴</div></div>
+        <div class="card-body" id="d-versions" data-id="S-03.E-20" data-f="F-12"></div>
+      </div>
+      <!-- 実行の履歴 -->
+      <div class="card">
+        <div class="card-head"><div class="card-title">実行の履歴</div></div>
+        <div class="card-body" id="d-runs" data-id="S-03.E-21" data-f="F-14"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= S-04 確認・修正 ================= -->
+<section id="S-04" class="screen hidden">
+  <div class="mb-3 flex items-center gap-3">
+    <a href="#" class="text-sm text-muted-foreground hover:text-foreground" data-id="S-04.E-01" onclick="go('S-03');return false;">← 案件詳細</a>
+  </div>
+  <div class="mb-4 flex items-center gap-4">
+    <div>
+      <h1 class="text-xl font-semibold" id="r-title" data-id="S-04.E-02">—</h1>
+      <div class="mt-0.5 text-xs text-muted-foreground" id="r-sub"></div>
+    </div>
+    <div class="ml-auto flex items-center gap-2" id="r-actions"></div>
+  </div>
+  <div class="notice-info mb-3 hidden" id="r-readonly" data-id="S-04.E-27" data-f="F-12">確定済みの版です（読み取り専用）。値・書類・案件情報を変えるには、確定を解除してください</div>
+  <div class="mb-3 flex items-center gap-2" id="r-toolbar">
+    <button class="btn-outline btn-sm" data-id="S-04.E-06" data-f="F-10" onclick="nextOpen()">次の未解消へ ↓</button>
+    <label class="ml-1 inline-flex items-center gap-2 text-sm" data-id="S-04.E-07" data-f="F-10"><input type="checkbox" id="r-only" onchange="renderReview()" /> 未解消だけ表示</label>
+    <div class="ml-4 flex items-center gap-3 text-xs text-muted-foreground" data-id="S-04.E-32">
+      <span class="inline-flex items-center gap-1"><span class="inline-block h-3 w-3 rounded-sm border border-border bg-judge-ok"></span>OK</span>
+      <span class="inline-flex items-center gap-1"><span class="inline-block h-3 w-3 rounded-sm bg-judge-check"></span>要確認</span>
+      <span class="inline-flex items-center gap-1"><span class="inline-block h-3 w-3 rounded-sm bg-judge-warn"></span>警告</span>
+      <span class="inline-flex items-center gap-1"><span class="inline-block h-3 w-3 rounded-sm bg-judge-ok" style="box-shadow: inset 3px 0 0 var(--primary)"></span>確認済み</span>
+      <span class="mark-auto">自動</span>自動修正
+      <span class="mark-manual">手</span>手修正・手入力
+    </div>
+    <button class="btn-outline btn-sm ml-auto" id="r-addrow" data-id="S-04.E-14" data-f="F-10" onclick="addRow()">＋ 行を追加</button>
+  </div>
+
+  <div class="grid grid-cols-[1fr_400px] gap-4">
+    <div class="card overflow-auto max-h-[calc(100vh-240px)]" id="r-tablewrap">
+      <table class="text-sm border-separate border-spacing-0 w-max min-w-full" data-id="S-04.E-10" data-f="F-06">
+        <thead class="sticky top-0 z-10"><tr id="r-head"></tr></thead>
+        <tbody id="r-body"></tbody>
+      </table>
+      <div class="hidden px-6 py-14 text-center text-muted-foreground" id="r-loading" data-id="S-04.E-33">読み込み中…</div>
+      <div class="hidden px-6 py-14 text-center" id="r-empty" data-id="S-04.E-26" data-f="F-05">
+        <div class="font-medium">書類から品目を読み取れませんでした</div>
+        <div class="mt-1 text-muted-foreground">書類が引合の書類か確かめてください。品目を手で入力するときは「行を追加」を使います</div>
+      </div>
+    </div>
+    <aside class="card p-0 overflow-auto max-h-[calc(100vh-240px)]" id="r-side" data-id="S-04.E-16" data-f="F-09"></aside>
+  </div>
+</section>
+
+<!-- ================= S-05 月次集計 ================= -->
+<section id="S-05" class="screen hidden">
+  <h1 class="text-xl font-semibold" data-id="S-05.E-04">月次集計</h1>
+  <p class="mt-1 mb-5 text-muted-foreground">受領日の月ごとに数えています。作業時間と期限遵守率は、確定した案件だけで計算します</p>
+  <div class="card overflow-hidden">
+    <table class="table" data-id="S-05.E-01" data-f="F-16">
+      <thead><tr><th>月</th><th class="text-right">件数</th><th class="text-right">確定</th><th class="text-right">平均作業時間</th><th class="text-right">期限遵守率</th><th>目標 95%</th></tr></thead>
+      <tbody id="m-body"></tbody>
+    </table>
+    <div class="hidden px-6 py-14 text-center text-muted-foreground" id="m-empty" data-id="S-05.E-03">集計できる案件がまだありません</div>
+    <div class="hidden px-6 py-14 text-center text-muted-foreground" id="m-loading" data-id="S-05.E-05">読み込み中…</div>
+    <div class="hidden px-6 py-14 text-center text-judge-warn-foreground" id="m-error" data-id="S-05.E-06">集計を取得できませんでした。再読み込みしてください</div>
+  </div>
+</section>
+</main>
+
+<!-- ダイアログ置き場 -->
+<div id="dialog-root"></div>
+
+<!-- ================= 確認用メニュー（本番には出ない） ================= -->
+<div data-review-aid>
+  <div class="ra-callout" id="ra-callout">ここを押すと、画面の状態の切替・機能一覧が出ます（確認用。本番には出ません）</div>
+  <button class="ra-btn" onclick="toggleRA()"><b>確認用メニュー</b><span>利用者・画面の状態を切り替える</span></button>
+  <div class="ra-panel hidden" id="ra-panel">
+    <h2>確認用メニュー — 本番には表示されません</h2>
+    <h3>利用者を切り替える</h3>
+    <div>利用者の種類は 引合担当（U-01）の 1 種類だけです（ADR-002）。操作者の名前だけ切り替えられます:</div>
+    <div id="ra-users"></div>
+    <h3>画面の状態を切り替える（いまの画面: <span id="ra-cur"></span>）</h3>
+    <div id="ra-states"></div>
+    <h3>機能一覧（✅ = 2026-11-12 に利用者がモックで確認）</h3>
+    <table id="ra-features"></table>
+    <div style="margin-top:8px;opacity:.7">? キーまたは Esc でも開閉できます</div>
+  </div>
+</div>
+
+<script>
+/* ===================== ダミーデータ ===================== */
+const TODAY = new Date('2026-11-12T10:00:00');
+const USERS = ['山田 太郎', '佐藤 花子', '鈴木 一郎'];
+const COLS = [
+  ['desc','品名'],['std','規格'],['grade','グレード'],['od','外径 (mm)'],['wt','肉厚 (mm)'],['len','長さ'],
+  ['end','端部'],['qty','数量'],['unit','単位'],['deliv','納期'],['rem','備考']
+];
+const REQUIRED = ['od','wt','grade','qty','deliv'];
+
+function src(file, loc, text, page) { return { file, loc, text, page }; }
+function item(v, judge, reason, extra) { return Object.assign({ v, j: judge || 'ok', reason: reason || '', hist: [] }, extra || {}); }
+
+function sampleRows() {
+  const A = '引合書_ItemList.xlsx', P = 'Specification_Rev2.pdf', M = 'RE_ Inquiry for Line Pipe.eml';
+  const ok = (v, s) => item(v, 'ok', '', { src: [s] });
+  return [
+    { id: 1, src: src(A,'Sheet1!B5','LINE PIPE API 5L X52 PSL2'), cells: {
+      desc: ok('Line Pipe, Seamless', src(A,'Sheet1!B5','LINE PIPE SMLS')), std: ok('API 5L', src(A,'Sheet1!C5','API 5L')), grade: ok('X52 PSL2', src(A,'Sheet1!D5','X52 PSL2')),
+      od: item('168.3','ok','', { src:[src(A,'Sheet1!E5','6.625"')], inch:'6.625"' }), wt: item('7.11','ok','',{ src:[src(A,'Sheet1!F5','0.280"')], inch:'0.280"' }),
+      len: ok('DRL', src(A,'Sheet1!G5','DRL')), end: ok('BE', src(A,'Sheet1!H5','BE')), qty: ok('240', src(A,'Sheet1!I5','240')), unit: ok('本', src(A,'Sheet1!J5','PCS')),
+      deliv: ok('ARO 12 weeks', src(M,'本文 14 行目','Delivery: 12 weeks after receipt of order')), rem: ok('3LPE coating', src(P,'p.3','External coating: 3LPE',3)) } },
+    { id: 2, cells: {
+      desc: ok('Line Pipe, Seamless', src(A,'Sheet1!B6','LINE PIPE SMLS')), std: ok('API 5L', src(A,'Sheet1!C6','API 5L')), grade: ok('X52 PSL2', src(A,'Sheet1!D6','X52 PSL2')),
+      od: item('219.1','ok','',{ src:[src(A,'Sheet1!E6','8.625"')], inch:'8.625"' }), wt: item('8.18','ok','',{ src:[src(A,'Sheet1!F6','0.322"')], inch:'0.322"' }),
+      len: ok('DRL', src(A,'Sheet1!G6','DRL')), end: ok('BE', src(A,'Sheet1!H6','BE')), qty: ok('180', src(A,'Sheet1!I6','180')), unit: ok('本', src(A,'Sheet1!J6','PCS')),
+      deliv: ok('ARO 12 weeks', src(M,'本文 14 行目','Delivery: 12 weeks after receipt of order')), rem: ok('', src(A,'Sheet1!K6','')) } },
+    { id: 3, cells: {
+      desc: ok('Pipe, Seamless', src(P,'p.2','SMLS PIPE',2)), std: ok('ASTM A106', src(P,'p.2','ASTM A106',2)), grade: ok('Gr.B', src(P,'p.2','GR.B',2)),
+      od: item('60.3','warn','外径 60.3 mm と肉厚 12.7 mm の組み合わせは ASTM A106 の寸法表にありません（外径と肉厚の取り違えの可能性）',{ src:[src(P,'p.2 表 1 の 3 行目','OD 60.3 / WT 12.7',2)] }),
+      wt: item('12.7','warn','外径 60.3 mm と肉厚 12.7 mm の組み合わせは ASTM A106 の寸法表にありません（外径と肉厚の取り違えの可能性）',{ src:[src(P,'p.2 表 1 の 3 行目','OD 60.3 / WT 12.7',2)] }),
+      len: ok('6000', src(P,'p.2','6.0 m',2)), end: ok('PE', src(P,'p.2','PE',2)), qty: ok('36', src(P,'p.2','36',2)), unit: ok('本', src(P,'p.2','pcs',2)),
+      deliv: ok('2027-03-31', src(P,'p.1','Required delivery: 31 Mar 2027',1)), rem: ok('', src(P,'p.2','',2)) } },
+    { id: 4, cells: {
+      desc: ok('Pipe, Seamless', src(P,'p.2','SMLS PIPE',2)), std: ok('ASTM A106', src(P,'p.2','ASTM A106',2)), grade: ok('Gr.B', src(P,'p.2','GR.B',2)),
+      od: ok('114.3', src(P,'p.2 表 1 の 4 行目','OD 114.3',2)), wt: ok('6.02', src(P,'p.2 表 1 の 4 行目','WT 6.02',2)),
+      len: ok('6000', src(P,'p.2','6.0 m',2)), end: ok('PE', src(P,'p.2','PE',2)), qty: ok('48', src(P,'p.2','48',2)), unit: ok('本', src(P,'p.2','pcs',2)),
+      deliv: ok('2027-03-31', src(P,'p.1','Required delivery: 31 Mar 2027',1)), rem: ok('', src(P,'p.2','',2)) } },
+    { id: 5, cells: {
+      desc: ok('Boiler Tube, Seamless', src(P,'p.4','SMLS TUBE',4)),
+      std: item('EN 10216-2','check','同梱の規格表に無い規格のため、寸法およびグレードの妥当性を自動検証していません',{ src:[src(P,'p.4','EN 10216-2',4)] }),
+      grade: item('P265GH','check','同梱の規格表に無い規格のため、寸法およびグレードの妥当性を自動検証していません',{ src:[src(P,'p.4','P265GH',4)] }),
+      od: ok('48.3', src(P,'p.4','48.3',4)), wt: ok('3.6', src(P,'p.4','3.6',4)),
+      len: ok('SRL', src(P,'p.4','SRL',4)), end: ok('PE', src(P,'p.4','PE',4)), qty: ok('1.8', src(P,'p.4','1.8 t',4)), unit: ok('t', src(P,'p.4','t',4)),
+      deliv: ok('2027-03-31', src(P,'p.1','Required delivery: 31 Mar 2027',1)), rem: ok('', src(P,'p.4','',4)) } },
+    { id: 6, cells: {
+      desc: ok('Pipe, ERW', src(A,'Sheet1!B9','ERW PIPE')), std: ok('JIS G3454', src(A,'Sheet1!C9','JIS G3454')), grade: ok('STPG370', src(A,'Sheet1!D9','STPG370')),
+      od: ok('89.1', src(A,'Sheet1!E9','89.1')), wt: ok('5.5', src(A,'Sheet1!F9','5.5')),
+      len: ok('5500', src(A,'Sheet1!G9','5.5m')), end: ok('PE', src(A,'Sheet1!H9','PE')),
+      qty: item('','warn','書類どうしで値が食い違います（Excel: 120 本 / PDF: 102 本）。値は入れていません。候補から選ぶか、正しい値を入力してください',{ src:[src(A,'Sheet1!I9','120'), src(P,'p.5 数量表','102',5)], cand:[{ v:'120', s:src(A,'Sheet1!I9','120') },{ v:'102', s:src(P,'p.5 数量表','102',5) }] }),
+      unit: ok('本', src(A,'Sheet1!J9','PCS')), deliv: ok('ARO 12 weeks', src(M,'本文 14 行目','Delivery: 12 weeks after receipt of order')), rem: ok('', src(A,'Sheet1!K9','')) } },
+    { id: 7, cells: {
+      desc: ok('Line Pipe, Seamless', src(A,'Sheet1!B10','LINE PIPE SMLS')), std: ok('API 5L', src(A,'Sheet1!C10','API 5L')),
+      grade: item('X52 PSL2','ok','',{ src:[src(A,'Sheet1!D10','X52 PSL2')], auto:{ from:'X42', to:'X52 PSL2', why:'1 巡目の検証で「API 5L X42 は PSL2 の指定と合わない」と判定。原本を読み直し、D10 セルの「X52 PSL2」を「X42」と読み違えていたと判断して直した' } }),
+      od: item('273.1','ok','',{ src:[src(A,'Sheet1!E10','10.750"')], inch:'10.750"' }), wt: item('9.27','ok','',{ src:[src(A,'Sheet1!F10','0.365"')], inch:'0.365"' }),
+      len: ok('DRL', src(A,'Sheet1!G10','DRL')), end: ok('BE', src(A,'Sheet1!H10','BE')), qty: ok('96', src(A,'Sheet1!I10','96')), unit: ok('本', src(A,'Sheet1!J10','PCS')),
+      deliv: ok('ARO 12 weeks', src(M,'本文 14 行目','Delivery: 12 weeks after receipt of order')), rem: ok('', src(A,'Sheet1!K10','')) } },
+    { id: 8, cells: {
+      desc: ok('Pipe, Seamless', src(P,'p.6','SMLS PIPE',6)), std: ok('ASTM A53', src(P,'p.6','ASTM A53',6)), grade: ok('Gr.B', src(P,'p.6','GR.B',6)),
+      od: ok('33.4', src(P,'p.6','33.4',6)), wt: ok('3.38', src(P,'p.6','3.38',6)),
+      len: ok('6000', src(P,'p.6','6 m',6)), end: ok('Threaded', src(P,'p.6','T&C',6)), qty: ok('60', src(P,'p.6','60',6)), unit: ok('本', src(P,'p.6','pcs',6)),
+      deliv: item('','warn','必須項目「納期」が原本にありません。値は補っていません',{ src:[src(P,'p.6','（納期の記載なし）',6)] }), rem: ok('', src(P,'p.6','',6)) } },
+    { id: 9, cells: {
+      desc: ok('Line Pipe, Seamless', src(A,'Sheet1!B11','LINE PIPE SMLS')), std: ok('API 5L', src(A,'Sheet1!C11','API 5L')), grade: ok('X52 PSL2', src(A,'Sheet1!D11','X52 PSL2')),
+      od: item('219.1','check','2 行目と同じ内容の行です（重複の可能性）',{ src:[src(A,'Sheet1!E11','8.625"')], inch:'8.625"' }), wt: item('8.18','check','2 行目と同じ内容の行です（重複の可能性）',{ src:[src(A,'Sheet1!F11','0.322"')], inch:'0.322"' }),
+      len: ok('DRL', src(A,'Sheet1!G11','DRL')), end: ok('BE', src(A,'Sheet1!H11','BE')), qty: ok('180', src(A,'Sheet1!I11','180')), unit: ok('本', src(A,'Sheet1!J11','PCS')),
+      deliv: ok('ARO 12 weeks', src(M,'本文 14 行目','Delivery: 12 weeks after receipt of order')), rem: ok('', src(A,'Sheet1!K11','')) } },
+    { id: 10, cells: {
+      desc: ok('Pipe, Seamless', src('Scan_Drawing_0012.pdf','p.1','SMLS PIPE',1)), std: ok('ASTM A106', src('Scan_Drawing_0012.pdf','p.1','A106',1)), grade: ok('Gr.B', src('Scan_Drawing_0012.pdf','p.1','GR.B',1)),
+      od: item('','warn','原本の該当箇所が判読できません',{ src:[src('Scan_Drawing_0012.pdf','p.1 右下の表','（かすれて判読できない）',1)] }), wt: ok('8.56', src('Scan_Drawing_0012.pdf','p.1 右下の表','8.56',1)),
+      len: ok('SRL', src('Scan_Drawing_0012.pdf','p.1','SRL',1)), end: ok('BE', src('Scan_Drawing_0012.pdf','p.1','BE',1)), qty: ok('12', src('Scan_Drawing_0012.pdf','p.1','12',1)), unit: ok('本', src('Scan_Drawing_0012.pdf','p.1','pcs',1)),
+      deliv: ok('2027-03-31', src(P,'p.1','Required delivery: 31 Mar 2027',1)),
+      rem: item('','check','原本の該当箇所が判読できません',{ src:[src('Scan_Drawing_0012.pdf','p.1 備考欄','（かすれて判読できない）',1)] }) } },
+  ];
+}
+
+function addBizDays(d, n) { const r = new Date(d); let c = 0; while (c < n) { r.setDate(r.getDate() + 1); const w = r.getDay(); if (w !== 0 && w !== 6) c++; } return r; }
+function fmt(d) { return d.toISOString().slice(0, 10); }
+function deadlineOf(recv) { return fmt(addBizDays(new Date(recv + 'T00:00:00'), 3)); }
+
+const state = {
+  user: USERS[0], caseId: 1, sel: null, raSeen: false,
+  cases: [
+    { id: 1, name: 'EPC-A 社 プラント配管 2026-11', recv: '2026-11-10', status: '確認中', created: '2026-11-11T09:12', firstConfirm: null,
+      docs: [ { n:'RE_ Inquiry for Line Pipe.eml', t:'.eml', s:'1.2 MB', r:'読込済' }, { n:'引合書_ItemList.xlsx', t:'.xlsx（.eml の添付）', s:'84 KB', r:'読込済' }, { n:'Specification_Rev2.pdf', t:'.pdf', s:'3.4 MB', r:'読込済' }, { n:'Scan_Drawing_0012.pdf', t:'.pdf（スキャン）', s:'6.8 MB', r:'読込済' }, { n:'Cover_Letter.docx', t:'.docx（.eml の添付）', s:'40 KB', r:'スキップ（対応しない形式の添付）' } ],
+      rows: sampleRows(), versions: [], runs: [ { id:'run_20261111_091530_a1f3', phase:'完了', start:'2026-11-11 09:15', end:'2026-11-11 09:17', result:'成功' } ], needRerun: false, autoCount: 1, refine: 2 },
+    { id: 2, name: 'EPC-B 社 LNG 基地 追加引合', recv: '2026-11-11', status: '実行中', created: '2026-11-12T09:40', firstConfirm: null,
+      docs: [ { n:'Inquiry_LNG_add.pdf', t:'.pdf', s:'2.1 MB', r:'読込中' }, { n:'MTO_rev0.xlsx', t:'.xlsx', s:'120 KB', r:'未読込' } ], rows: [], versions: [], runs: [ { id:'run_20261112_094102_c7d9', phase:'抽出', start:'2026-11-12 09:41', end:'—', result:'実行中' } ], needRerun: false },
+    { id: 3, name: 'EPC-C 社 製油所 改修', recv: '2026-11-06', status: '確定済み', created: '2026-11-06T13:05', firstConfirm: '2026-11-10T16:20',
+      docs: [ { n:'RFQ_Refinery.eml', t:'.eml', s:'0.8 MB', r:'読込済' } ], rows: sampleRows().slice(0,4).map(r => { Object.values(r.cells).forEach(c => { if (c.j !== 'ok') { c.j = 'done'; c.comment = '技術部門 田中氏に確認済み'; } }); return r; }),
+      versions: [ { v:1, at:'2026-11-09 15:02', by:'佐藤 花子', undo:'顧客から数量の訂正メールが届いたため（2026-11-10 10:11 鈴木 一郎）' }, { v:2, at:'2026-11-10 16:20', by:'鈴木 一郎', undo:'' } ],
+      runs: [ { id:'run_20261106_131010_9b2e', phase:'完了', start:'2026-11-06 13:10', end:'2026-11-06 13:12', result:'成功' } ], needRerun: false },
+    { id: 4, name: 'EPC-D 社 化学プラント 第 2 期', recv: '2026-11-12', status: '未実行', created: '2026-11-12T10:02', firstConfirm: null, docs: [ { n:'Inquiry_Phase2.pdf', t:'.pdf', s:'1.5 MB', r:'未読込' } ], rows: [], versions: [], runs: [], needRerun: false },
+    { id: 5, name: 'EPC-E 社 発電所 配管', recv: '2026-11-05', status: '失敗', created: '2026-11-05T11:30', firstConfirm: null, docs: [ { n:'Power_Plant_RFQ.pdf', t:'.pdf', s:'18.9 MB', r:'失敗' } ], rows: [], versions: [],
+      runs: [ { id:'run_20261105_113412_e0a4', phase:'読み込み', start:'2026-11-05 11:34', end:'2026-11-05 11:34', result:'失敗: ファイルを開けません（Power_Plant_RFQ.pdf が壊れている可能性があります）' } ], needRerun: false, fail: 'ファイルを開けません（Power_Plant_RFQ.pdf が壊れている可能性があります）' },
+  ],
+  monthly: [
+    { m:'2026-11', n:9, done:5, avg:'0:52', rate:80 },
+    { m:'2026-10', n:57, done:57, avg:'0:58', rate:96 },
+    { m:'2026-09', n:61, done:61, avg:'1:04', rate:93 },
+  ],
+};
+const cur = () => state.cases.find(c => c.id === state.caseId);
+function elapsed(c) {
+  const s = new Date(c.created), e = c.firstConfirm ? new Date(c.firstConfirm) : TODAY;
+  const m = Math.max(0, Math.round((e - s) / 60000)); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+}
+function deadlineBadge(c) {
+  const dl = deadlineOf(c.recv);
+  if (c.firstConfirm) return c.firstConfirm.slice(0,10) <= dl ? '<span class="badge-secondary">期限内</span>' : '<span class="badge-warn">期限超過</span>';
+  return fmt(TODAY) > dl ? '<span class="badge-warn">期限超過</span>' : '';
+}
+function statusBadge(s, c) {
+  const empty = c && s === '確認中' && c.rows.length === 0 && c.runs.length;
+  const map = { '未実行':'badge-outline', '実行中':'badge-primary', '確認中':'badge-secondary', '失敗':'badge-warn', '確定済み':'badge-outline' };
+  return `<span class="${map[s]}">${empty ? '確認中（品目なし）' : s}${s==='確定済み' && c && c.versions.length ? ' v' + c.versions.length : ''}</span>`;
+}
+function openCounts(c) { let w = 0, k = 0; c.rows.forEach(r => Object.values(r.cells).forEach(x => { if (x.j === 'warn') w++; if (x.j === 'check') k++; })); return { w, k }; }
+
+/* ===================== ルーティング ===================== */
+const SCREENS = ['S-01','S-02','S-03','S-04','S-05'];
+function go(id) { location.hash = id; }
+function route() {
+  let id = (location.hash || '#S-01').slice(1);
+  if (!SCREENS.includes(id)) id = 'S-01';
+  if (!state.loggedIn && id !== 'S-01') id = 'S-01';
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('hidden', s.id !== id));
+  document.getElementById('app-header').classList.toggle('hidden', id === 'S-01');
+  document.querySelectorAll('[data-nav]').forEach(a => a.className = (a.dataset.nav === id || (id !== 'S-05' && a.dataset.nav === 'S-02' && id !== 'S-01')) ? 'tab-active' : 'tab');
+  state.screen = id;
+  ({ 'S-02': renderList, 'S-03': renderDetail, 'S-04': renderReview, 'S-05': renderMonthly })[id]?.();
+  renderRA();
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
+
+/* ===================== S-01 ===================== */
+function login() {
+  const u = document.getElementById('login-user').value, p = document.getElementById('login-pass').value;
+  document.getElementById('login-expired').classList.add('hidden');
+  if (p !== 'password') { document.getElementById('login-error').classList.remove('hidden'); return; }
+  document.getElementById('login-error').classList.add('hidden');
+  state.loggedIn = true; go('S-02');
+}
+function logout() { state.loggedIn = false; go('S-01'); }
+
+/* ===================== S-02 ===================== */
+function renderList(mode) {
+  const st = document.getElementById('f-status').value, q = document.getElementById('f-search').value.trim();
+  const rows = state.cases.filter(c => (!st || c.status === st) && (!q || c.name.includes(q))).sort((a, b) => deadlineOf(a.recv).localeCompare(deadlineOf(b.recv)));
+  const body = document.getElementById('list-body');
+  body.innerHTML = rows.map(c => `
+    <tr class="cursor-pointer" data-id="S-02.E-05" data-f="F-04" onclick="openCase(${c.id})">
+      <td class="font-medium text-primary">${c.name}</td>
+      <td class="num">${c.recv}</td>
+      <td class="num">${deadlineOf(c.recv)}</td>
+      <td data-id="S-02.E-06">${statusBadge(c.status, c)}</td>
+      <td class="num text-right" data-id="S-02.E-07">${elapsed(c)}</td>
+      <td data-id="S-02.E-08">${deadlineBadge(c)}</td>
+      <td class="text-right"><button class="btn-ghost btn-sm text-destructive" data-id="S-02.E-09" data-f="F-15" ${c.status === '実行中' ? 'disabled title="実行中の案件は削除できません"' : ''} onclick="event.stopPropagation();openDelete(${c.id})">削除</button></td>
+    </tr>`).join('');
+  const none = state.cases.length === 0;
+  document.getElementById('list-empty').classList.toggle('hidden', !none && mode !== 'empty');
+  document.getElementById('list-nohit').classList.toggle('hidden', none || rows.length > 0 || mode === 'empty');
+  document.getElementById('list-loading').classList.toggle('hidden', mode !== 'loading');
+  document.getElementById('list-error').classList.toggle('hidden', mode !== 'error');
+  if (mode === 'error') { document.getElementById('list-empty').classList.add('hidden'); document.getElementById('list-nohit').classList.add('hidden'); }
+  body.parentElement.classList.toggle('hidden', none || rows.length === 0 || mode === 'empty' || mode === 'loading' || mode === 'error');
+}
+function openCase(id) { state.caseId = id; go('S-03'); }
+
+function previewDeadline(inp, out) { const v = document.getElementById(inp).value; document.getElementById(out).textContent = v ? deadlineOf(v) : '—'; }
+const BAD = /[\\/:*?"<>|]/;
+function validateName(name, selfId) {
+  if (!name) return '案件名を入力してください';
+  if (name.length > 100) return '案件名は 100 文字までです';
+  if (BAD.test(name)) return '案件名に使えない記号が含まれています（\\ / : * ? " < > |）';
+  if (state.cases.some(c => c.name === name && c.id !== selfId)) return '既に存在する案件名です';
+  return '';
+}
+function openCreate() {
+  dialog(`
+    <div class="dialog" data-id="S-02.E-11" data-f="F-02">
+      <div class="dialog-title">新規案件</div>
+      <div class="dialog-desc">案件名と、顧客から引合を受け取った日を入れてください。書類はあとから足すこともできます</div>
+      <label class="label" for="c-name">案件名</label>
+      <input class="input mt-1.5" id="c-name" placeholder="例: EPC-F 社 プラント配管 2026-11" data-id="S-02.E-12" data-f="F-02" />
+      <div class="field-error hidden" id="c-err" data-id="S-02.E-17"></div>
+      <label class="label mt-4 block" for="c-recv">受領日</label>
+      <input class="input mt-1.5" type="date" id="c-recv" value="2026-11-12" data-id="S-02.E-13" data-f="F-02" oninput="previewDeadline('c-recv','c-dl')" />
+      <div class="mt-2 text-sm" data-id="S-02.E-14"><span class="text-muted-foreground">回答期限</span> <span class="num ml-2 font-medium" id="c-dl">${deadlineOf('2026-11-12')}</span></div>
+      <div class="dropzone mt-4" data-id="S-02.E-15" data-f="F-03">書類一式をここにドロップ（任意）<div class="mt-1 text-xs">.xlsx / .pdf / .eml</div></div>
+      <div class="mt-6 flex justify-end gap-2">
+        <button class="btn-outline" onclick="closeDialog()">キャンセル</button>
+        <button class="btn-primary" data-id="S-02.E-16" data-f="F-02" onclick="createCase()">登録</button>
+      </div>
+    </div>`);
+}
+function createCase() {
+  const name = document.getElementById('c-name').value.trim(), recv = document.getElementById('c-recv').value;
+  let e = validateName(name); if (!e && !recv) e = '受領日を入力してください';
+  const el = document.getElementById('c-err'); if (e) { el.textContent = e; el.classList.remove('hidden'); return; }
+  const id = Math.max(...state.cases.map(c => c.id), 0) + 1;
+  state.cases.push({ id, name, recv, status:'未実行', created:'2026-11-12T10:00', firstConfirm:null, docs:[], rows:[], versions:[], runs:[], needRerun:false });
+  closeDialog(); state.caseId = id; go('S-03');
+}
+function openDelete(id) {
+  const c = state.cases.find(x => x.id === id);
+  dialog(`
+    <div class="dialog" data-id="S-02.E-18" data-f="F-15">
+      <div class="dialog-title">案件を削除しますか</div>
+      <div class="dialog-desc">「${c.name}」を削除します。原本の書類、抽出結果、修正と確定の履歴、すべての実行のトレースもまとめて消え、元に戻せません</div>
+      <div class="mt-6 flex justify-end gap-2">
+        <button class="btn-outline" onclick="closeDialog()">キャンセル</button>
+        <button class="btn-destructive" onclick="doDelete(${id})">削除する</button>
+      </div>
+    </div>`);
+}
+function doDelete(id) { state.cases = state.cases.filter(c => c.id !== id); closeDialog(); go('S-02'); renderList(); }
+
+/* ===================== S-03 ===================== */
+let runTimer = null;
+function renderDetail() {
+  const c = cur(); if (!c) return go('S-02');
+  document.getElementById('d-loading').classList.add('hidden');
+  document.getElementById('d-title').textContent = c.name;
+  document.getElementById('d-status').innerHTML = statusBadge(c.status, c);
+  const editable = ['未実行','確認中','失敗'].includes(c.status);
+  const nm = document.getElementById('d-name'), rv = document.getElementById('d-recv');
+  nm.value = c.name; rv.value = c.recv; nm.disabled = rv.disabled = !editable;
+  document.getElementById('d-save').disabled = !editable;
+  document.getElementById('d-info-lock').textContent = editable ? '' : (c.status === '実行中' ? '実行中は変更できません' : '確定済みの案件は、確定を解除すると変更できます');
+  document.getElementById('d-name-error').classList.add('hidden');
+  previewDeadline('d-recv', 'd-deadline');
+  document.getElementById('d-delete').disabled = c.status === '実行中';
+  document.getElementById('d-rerun').classList.toggle('hidden', !c.needRerun);
+  const docLock = !editable;
+  document.getElementById('d-drop').classList.toggle('opacity-50', docLock);
+  document.getElementById('d-drop').querySelectorAll('button').forEach(b => b.disabled = docLock);
+  document.getElementById('d-docs').innerHTML = c.docs.length ? c.docs.map((d, i) => `
+    <tr><td class="font-medium">${d.n}</td><td class="text-muted-foreground">${d.t}</td><td class="num text-right">${d.s}</td>
+      <td data-id="S-03.E-23">${d.r.startsWith('スキップ') ? '<span class="badge-check">' + d.r + '</span>' : d.r === '失敗' ? '<span class="badge-warn">開けません</span>' : '<span class="text-muted-foreground">' + d.r + '</span>'}</td>
+      <td class="text-right"><button class="btn-ghost btn-sm" data-id="S-03.E-09" data-f="F-03" ${docLock ? 'disabled' : ''} onclick="removeDoc(${i})">外す</button></td></tr>`).join('')
+    : '<tr><td colspan="5" class="py-6 text-center text-muted-foreground">書類はまだありません</td></tr>';
+  renderRun(c);
+  document.getElementById('d-versions').innerHTML = c.versions.length ? `<table class="table"><thead><tr><th>版</th><th>確定日時</th><th>確定者</th></tr></thead><tbody>${c.versions.map(v => `<tr><td class="num font-medium">v${v.v}</td><td class="num">${v.at}</td><td>${v.by}</td></tr>${v.undo ? `<tr><td></td><td colspan="2" class="text-xs text-muted-foreground">確定を解除: ${v.undo}</td></tr>` : ''}`).join('')}</tbody></table>` : '<div class="text-muted-foreground">まだ確定していません</div>';
+  document.getElementById('d-runs').innerHTML = c.runs.length ? c.runs.slice().reverse().map(r => `<div class="mb-3 last:mb-0"><div class="num text-xs">${r.id}</div><div class="text-xs text-muted-foreground">${r.start} 〜 ${r.end} ・ ${r.phase} ・ ${r.result}</div></div>`).join('') : '<div class="text-muted-foreground">まだ実行していません</div>';
+}
+const PHASES = ['読み込み','抽出','検証','自己修正','完了'];
+function renderRun(c) {
+  const b = document.getElementById('run-body');
+  if (c.status === '実行中') {
+    const p = c.phase ?? 1;
+    b.innerHTML = `
+      <div data-id="S-03.E-13" data-f="F-08">
+        <ol class="flex items-center gap-2 mb-4">${PHASES.map((ph, i) => `<li class="flex items-center gap-2"><span class="${i < p ? 'badge-secondary' : i === p ? 'badge-primary' : 'badge-outline text-muted-foreground'}">${i < p ? '✓ ' : ''}${ph}</span>${i < 4 ? '<span class="text-muted-foreground">→</span>' : ''}</li>`).join('')}</ol>
+        <div class="num text-sm" data-id="S-03.E-14">${['書類 1/' + c.docs.length + ' を読み込み中', '抽出 42 行', '検証中 ・ 警告 3 件 ・ 要確認 4 件', '自己修正 1 巡目 ・ 未解消 7 件'][p] || ''}</div>
+        <div class="mt-1 text-xs text-muted-foreground">他の画面に移っても、実行は続きます</div>
+      </div>
+      <div class="mt-4"><button class="btn-outline" data-id="S-03.E-15" data-f="F-08" onclick="cancelRun()">中止</button></div>`;
+    return;
+  }
+  if (c.status === '失敗') {
+    b.innerHTML = `<div class="notice-warn mb-4" data-id="S-03.E-16" data-f="F-08"><div><div class="font-medium">実行が失敗しました</div><div class="mt-0.5">${c.fail || '—'}</div><div class="mt-1 text-xs">途中の結果は破棄しました。書類を確かめて、もう一度実行してください</div></div></div>
+      <button class="btn-primary" data-id="S-03.E-12" data-f="F-08" ${c.docs.length ? '' : 'disabled'} onclick="startRun()">再実行</button>`;
+    return;
+  }
+  if (c.status === '確認中' || c.status === '確定済み') {
+    const { w, k } = openCounts(c); const empty = c.rows.length === 0;
+    b.innerHTML = `<div class="mb-4" data-id="S-03.E-17" data-f="F-05">
+        ${empty ? '<div class="notice-info"><div><div class="font-medium">書類から品目を読み取れませんでした</div><div class="mt-0.5">確認・修正の画面で、品目を手で入力できます</div></div></div>'
+        : `<div class="flex gap-6"><div><div class="text-xs text-muted-foreground">品目</div><div class="num text-2xl font-semibold">${c.rows.length}</div></div>
+           <div><div class="text-xs text-muted-foreground">警告</div><div class="num text-2xl font-semibold text-judge-warn-foreground">${w}</div></div>
+           <div><div class="text-xs text-muted-foreground">要確認</div><div class="num text-2xl font-semibold text-judge-check-foreground">${k}</div></div>
+           <div><div class="text-xs text-muted-foreground">自動修正</div><div class="num text-2xl font-semibold">${c.autoCount ?? 0}</div></div>
+           <div><div class="text-xs text-muted-foreground">自己修正</div><div class="num text-2xl font-semibold">${c.refine ?? 0}<span class="text-sm font-normal"> 巡</span></div></div></div>`}
+      </div>
+      <div class="flex gap-2">
+        <button class="btn-primary" data-id="S-03.E-18" data-f="F-10" onclick="go('S-04')">${c.status === '確定済み' ? '確定版を見る' : '確認へ進む'}</button>
+        <button class="btn-outline" data-id="S-03.E-12" data-f="F-08" ${c.status === '確定済み' ? 'disabled title="確定を解除すると再実行できます"' : ''} onclick="confirmRerun()">再実行</button>
+      </div>`;
+    return;
+  }
+  b.innerHTML = `<p class="mb-4 text-muted-foreground">書類一式を読み、品目と引用元を抽出し、仕様を検証します。1 案件 3 分ほどかかります</p>
+    <button class="btn-primary" data-id="S-03.E-12" data-f="F-08" ${c.docs.length ? '' : 'disabled title="書類を 1 つ以上上げてください"'} onclick="startRun()">実行する</button>`;
+}
+function startRun() {
+  const c = cur(); c.status = '実行中'; c.phase = 0; c.needRerun = false;
+  c.runs.push({ id: 'run_20261112_' + String(Date.now()).slice(-6) + '_mock', phase: '読み込み', start: '2026-11-12 10:05', end: '—', result: '実行中' });
+  renderDetail(); clearInterval(runTimer);
+  runTimer = setInterval(() => {
+    const k = cur(); if (!k || k.status !== '実行中') return clearInterval(runTimer);
+    k.phase++; k.runs.at(-1).phase = PHASES[Math.min(k.phase, 4)];
+    if (k.phase >= 4) { clearInterval(runTimer); k.status = '確認中'; k.rows = sampleRows(); k.autoCount = 1; k.refine = 2; Object.assign(k.runs.at(-1), { end: '2026-11-12 10:07', result: '成功', phase: '完了' }); }
+    if (state.screen === 'S-03') renderDetail(); renderRA();
+  }, 1200);
+}
+function cancelRun() { const c = cur(); clearInterval(runTimer); c.status = '失敗'; c.fail = '利用者が中止'; Object.assign(c.runs.at(-1), { end: '2026-11-12 10:06', result: '失敗: 利用者が中止' }); renderDetail(); }
+function confirmRerun() {
+  dialog(`<div class="dialog" data-id="S-03.E-19" data-f="F-08"><div class="dialog-title">再実行しますか</div>
+    <div class="dialog-desc">再実行すると手修正の内容が破棄されます。エージェントは書類一式を最初から読み直します</div>
+    <div class="mt-6 flex justify-end gap-2"><button class="btn-outline" onclick="closeDialog()">キャンセル</button><button class="btn-primary" onclick="closeDialog();startRun()">再実行する</button></div></div>`);
+}
+function addDocDemo() {
+  const c = cur(); document.getElementById('d-upload-error').classList.add('hidden');
+  if (c.docs.length >= 20) { showUpErr('1 案件の上限（20 ファイル）を超えています'); return; }
+  c.docs.push({ n: 'Additional_Spec_' + (c.docs.length + 1) + '.pdf', t: '.pdf', s: '0.9 MB', r: '未読込' });
+  if (c.status === '確認中' || c.status === '失敗') c.needRerun = c.status === '確認中';
+  renderDetail();
+}
+function addBadDoc() { showUpErr('対応していない形式です（.xlsx / .pdf / .eml のみ）: Quotation_Request.msg'); }
+function showUpErr(t) { const e = document.getElementById('d-upload-error'); e.textContent = t; e.classList.remove('hidden'); }
+function removeDoc(i) { const c = cur(); c.docs.splice(i, 1); if (c.status === '確認中') c.needRerun = true; renderDetail(); }
+function saveInfo() {
+  const c = cur(), name = document.getElementById('d-name').value.trim(), recv = document.getElementById('d-recv').value;
+  const e = validateName(name, c.id) || (!recv ? '受領日を入力してください' : '');
+  const el = document.getElementById('d-name-error'); if (e) { el.textContent = e; el.classList.remove('hidden'); return; }
+  c.name = name; c.recv = recv; renderDetail(); toast('案件情報を保存しました');
+}
+
+/* ===================== S-04 ===================== */
+function renderReview() {
+  const c = cur(); if (!c) return go('S-02');
+  const ro = c.status === '確定済み';
+  document.getElementById('r-title').textContent = c.name;
+  document.getElementById('r-sub').innerHTML = ro ? `確定版 v${c.versions.length} ・ ${c.versions.at(-1)?.at} ${c.versions.at(-1)?.by}` : `確認中 ・ 品目 ${c.rows.length} 行 ・ 最後の実行 ${c.runs.at(-1)?.end ?? '—'}`;
+  document.getElementById('r-readonly').classList.toggle('hidden', !ro);
+  document.getElementById('r-addrow').disabled = ro;
+  const { w, k } = openCounts(c), n = w + k;
+  const blocked = n > 0 ? `要確認・警告が ${n} 件残っています。値を直すか「確認済み」にすると確定できます` : c.needRerun ? '書類が変更されたため、再実行が完了するまで確定できません' : c.rows.length === 0 ? '品目が 0 行のままでは確定できません' : '';
+  document.getElementById('r-actions').innerHTML = ro ? `
+      <button class="btn-outline" data-id="S-04.E-25" data-f="F-12" onclick="openUnconfirm()">確定を解除</button>
+      <button class="btn-primary" data-id="S-04.E-24" data-f="F-13" onclick="download()">Excel をダウンロード</button>`
+    : `<div class="remain" data-id="S-04.E-03" data-f="F-12">
+        <div><div class="text-xs text-muted-foreground">確定まで残り</div><div class="flex gap-2 text-xs"><span data-id="S-04.E-04" class="text-judge-warn-foreground">警告 ${w}</span><span data-id="S-04.E-05" class="text-judge-check-foreground">要確認 ${k}</span></div></div>
+        <div class="remain-num ${n ? '' : 'text-primary'}">${n}</div>
+        <div class="relative group">
+          <button class="btn-primary" data-id="S-04.E-08" data-f="F-12" ${blocked ? 'disabled' : ''} onclick="openConfirm()">確定する</button>
+        </div>
+      </div>`;
+  const reason = document.getElementById('r-block-reason'); if (reason) reason.remove();
+  if (!ro && blocked) document.getElementById('r-actions').insertAdjacentHTML('afterend', `<div id="r-block-reason" class="hidden"></div>`);
+  document.getElementById('r-actions').title = blocked;
+  if (!ro && blocked) document.getElementById('r-sub').innerHTML += ` ・ <span class="text-judge-warn-foreground" data-id="S-04.E-09" data-f="F-12">${blocked}</span>`;
+
+  document.getElementById('r-head').innerHTML = '<th class="cell bg-muted text-muted-foreground font-medium cursor-default sticky left-0 z-10">No</th>' + COLS.map(([, l]) => `<th class="cell bg-muted text-left text-muted-foreground font-medium cursor-default">${l}</th>`).join('') + '<th class="cell bg-muted text-left text-muted-foreground font-medium cursor-default">引用元</th><th class="cell bg-muted cursor-default"></th>';
+  const only = document.getElementById('r-only').checked;
+  const rows = c.rows.filter(r => !only || Object.values(r.cells).some(x => x.j === 'warn' || x.j === 'check'));
+  document.getElementById('r-body').innerHTML = rows.map(r => {
+    const no = c.rows.indexOf(r) + 1;
+    const first = Object.values(r.cells).find(x => x.src && x.src[0])?.src[0];
+    return `<tr>
+      <td class="cell num text-muted-foreground cursor-default sticky left-0 bg-card">${no}</td>
+      ${COLS.map(([k]) => { const x = r.cells[k]; const sel = state.sel && state.sel.r === r.id && state.sel.k === k;
+        const cls = { ok:'cell-ok', check:'cell-check', warn:'cell-warn', done:'cell-done' }[x.j];
+        return `<td class="cell ${cls} ${sel ? 'cell-selected' : ''} ${['od','wt','qty'].includes(k) ? 'num text-right' : ''}" data-id="S-04.E-11" data-f="F-10" onclick="selectCell(${r.id},'${k}')" ondblclick="editCell(${r.id},'${k}')">
+          ${x.v === '' ? '<span class="text-muted-foreground">—</span>' : x.v}
+          ${x.auto ? '<span class="mark-auto" data-id="S-04.E-12" data-f="F-07">自動</span>' : ''}${x.manual ? '<span class="mark-manual" data-id="S-04.E-13" data-f="F-10">手</span>' : ''}</td>`; }).join('')}
+      <td class="cell text-xs text-muted-foreground" onclick="selectCell(${r.id},'desc')">${r.manual ? '手入力（' + r.manual + '）' : first ? first.file : ''}</td>
+      <td class="cell cursor-default">${ro ? '' : `<button class="text-xs text-muted-foreground hover:text-destructive" data-id="S-04.E-15" data-f="F-10" onclick="deleteRow(${r.id})">削除</button>`}</td>
+    </tr>`; }).join('');
+  document.getElementById('r-loading').classList.add('hidden');
+  document.getElementById('r-empty').classList.toggle('hidden', c.rows.length > 0);
+  document.getElementById('r-tablewrap').querySelector('table').classList.toggle('hidden', c.rows.length === 0);
+  renderSide();
+}
+function findCell() { const c = cur(); if (!state.sel) return null; const r = c.rows.find(x => x.id === state.sel.r); return r ? { r, x: r.cells[state.sel.k], k: state.sel.k } : null; }
+function selectCell(r, k) { state.sel = { r, k }; renderReview(); }
+function renderSide() {
+  const side = document.getElementById('r-side'), f = findCell(), c = cur(), ro = c.status === '確定済み';
+  if (!f) { side.innerHTML = `<div class="p-6 text-muted-foreground">セルを選ぶと、原本の該当箇所・判定の理由・履歴がここに出ます。<div class="mt-2 text-xs">ダブルクリックで値を直せます</div></div>`; return; }
+  const { r, x, k } = f; const label = COLS.find(([kk]) => kk === k)[1]; const no = c.rows.indexOf(r) + 1;
+  const jl = { ok: '<span class="badge-secondary">OK</span>', check: '<span class="badge-check">要確認</span>', warn: '<span class="badge-warn">警告</span>', done: '<span class="badge-outline">確認済み</span>' }[x.j];
+  const s = (x.src || [])[0];
+  const preview = r.manual ? `<div class="text-muted-foreground">手入力（${r.manual}）。原本の引用元はありません</div>` : (x.src || []).map(s => s.file.endsWith('.pdf') ? `
+      <div class="rounded-md border border-border bg-muted p-3 mb-2">
+        <div class="mb-2 flex justify-between text-xs text-muted-foreground"><span>${s.file}</span><span>${s.loc}</span></div>
+        <div class="rounded-sm bg-card p-3 text-[11px] leading-5 text-muted-foreground border border-border">
+          <div>…</div><div>Item 3 &nbsp; SMLS PIPE &nbsp; ASTM A106 GR.B</div>
+          <div><mark style="background: var(--judge-check); color: var(--foreground); padding: 0 2px">${s.text}</mark></div><div>…</div>
+        </div>
+      </div>` : s.file.endsWith('.xlsx') ? `
+      <div class="rounded-md border border-border bg-muted p-3 mb-2 text-xs">
+        <div class="mb-2 text-muted-foreground">${s.file}</div>
+        <div>シート <b>${s.loc.split('!')[0]}</b> ・ セル <b class="num">${s.loc.split('!')[1] || ''}</b></div>
+        <div class="mt-1">セルの値: <span class="num rounded-sm bg-card border border-border px-1.5 py-0.5">${s.text || '（空）'}</span></div>
+      </div>` : `
+      <div class="rounded-md border border-border bg-muted p-3 mb-2 text-xs">
+        <div class="mb-2 text-muted-foreground">${s.file} ・ ${s.loc}</div>
+        <div class="leading-5">Dear Sirs, … <mark style="background: var(--judge-check); color: var(--foreground); padding: 0 2px">${s.text}</mark> … Best regards</div>
+      </div>`).join('');
+  side.innerHTML = `
+    <div class="border-b border-border px-5 py-3"><div class="text-xs text-muted-foreground">No ${no} ・ ${label}</div>
+      <div class="mt-1 flex items-center gap-2"><span class="num text-lg font-semibold">${x.v === '' ? '（空欄）' : x.v}</span>${jl}</div>
+      ${x.inch ? `<div class="mt-1 text-xs text-muted-foreground" data-id="S-04.E-28" data-f="F-09">原本の表記: <span class="num">${x.inch}</span> → mm に換算</div>` : ''}
+    </div>
+    <div class="px-5 py-4 border-b border-border" data-id="S-04.E-17" data-f="F-09"><div class="mb-2 text-xs font-medium text-muted-foreground">引用元</div>${preview}</div>
+    ${x.reason ? `<div class="px-5 py-4 border-b border-border" data-id="S-04.E-18" data-f="F-06"><div class="mb-1 text-xs font-medium text-muted-foreground">判定の理由</div><div>${x.reason}</div></div>` : ''}
+    ${x.auto ? `<div class="px-5 py-4 border-b border-border" data-id="S-04.E-19" data-f="F-07"><div class="mb-1 text-xs font-medium text-muted-foreground">自動修正</div><div class="num"><s class="text-muted-foreground">${x.auto.from}</s> → <b>${x.auto.to}</b></div><div class="mt-1 text-xs text-muted-foreground">${x.auto.why}</div></div>` : ''}
+    ${x.cand && !ro && x.j === 'warn' ? `<div class="px-5 py-4 border-b border-border" data-id="S-04.E-20" data-f="F-10"><div class="mb-2 text-xs font-medium text-muted-foreground">食い違いの候補から選ぶ</div>${x.cand.map((cd, i) => `<button class="btn-outline btn-sm mr-2 mb-1" onclick="pickCand(${i})"><span class="num">${cd.v}</span><span class="text-muted-foreground font-normal">（${cd.s.file} ${cd.s.loc}）</span></button>`).join('')}</div>` : ''}
+    ${!ro ? `<div class="px-5 py-4 border-b border-border">
+        <div class="mb-2 text-xs font-medium text-muted-foreground">値を直す</div>
+        <div class="flex gap-2" data-id="S-04.E-30" data-f="F-10"><input class="input" id="side-val" value="${x.v}" ${['od','wt'].includes(k) || k === 'len' ? 'placeholder="mm で入力"' : ''} /><button class="btn-outline" onclick="applyVal()">反映</button></div>
+        <div class="field-error hidden" id="side-err"></div>
+      </div>` : ''}
+    ${!ro && (x.j === 'warn' || x.j === 'check') ? `<div class="px-5 py-4 border-b border-border" data-id="S-04.E-21" data-f="F-11">
+        <div class="mb-2 text-xs font-medium text-muted-foreground">値を変えずに確認済みにする</div>
+        <textarea class="textarea" rows="2" id="side-comment" placeholder="確かめた内容（例: 技術部門 田中氏に確認済み、特寸対応可）"></textarea>
+        <div class="field-error hidden" id="side-cerr">理由のコメントを入力してください</div>
+        <button class="btn-outline btn-sm mt-2" onclick="markDone()">確認済みにする</button></div>` : ''}
+    ${x.comment ? `<div class="px-5 py-4 border-b border-border" data-id="S-04.E-31" data-f="F-11"><div class="mb-1 text-xs font-medium text-muted-foreground">確認済みのコメント</div><div>${x.comment}</div></div>` : ''}
+    <div class="px-5 py-4" data-id="S-04.E-22" data-f="F-10"><div class="mb-1 text-xs font-medium text-muted-foreground">この項目の履歴</div>
+      ${x.hist.length ? x.hist.map(h => `<div class="text-xs mb-1"><span class="num text-muted-foreground">${h.at}</span> ${h.by} ・ ${h.what}</div>`).join('') : '<div class="text-xs text-muted-foreground">手修正・確認済みの履歴はありません</div>'}
+    </div>`;
+}
+const RULE_CHECK = (r) => {
+  const od = r.cells.od.v, wt = r.cells.wt.v;
+  if (od === '60.3' && wt === '12.7') return '外径と肉厚の組み合わせが寸法表にありません';
+  return '';
+};
+function applyVal() {
+  const f = findCell(); const v = document.getElementById('side-val').value.trim();
+  const before = f.x.v; f.x.v = v; f.x.manual = true; f.x.cand = f.x.k === 'qty' ? f.x.cand : f.x.cand;
+  f.x.hist.push({ at: '2026-11-12 10:20', by: state.user, what: `手修正 ${before || '（空欄）'} → ${v || '（空欄）'}` });
+  revalidate(f.r); renderReview(); toast('値を反映し、検証をかけ直しました');
+}
+function revalidate(r) {
+  const bad = RULE_CHECK(r);
+  ['od','wt'].forEach(k => { const x = r.cells[k]; if (x.j === 'warn' && x.reason.includes('寸法表')) { if (!bad) { x.j = 'ok'; x.reason = ''; } } });
+  Object.entries(r.cells).forEach(([k, x]) => {
+    if (REQUIRED.includes(k) && x.v === '' ) { if (x.j !== 'warn') { x.j = 'warn'; x.reason = `必須項目「${COLS.find(c => c[0] === k)[1]}」が空欄です`; } }
+    else if (x.j === 'warn' && (x.reason.startsWith('必須項目') || x.reason.includes('判読') || x.reason.includes('食い違'))) { x.j = 'ok'; x.reason = ''; }
+    else if (x.j === 'check' && x.reason.includes('判読') && x.v !== '') { x.j = 'ok'; x.reason = ''; }
+    else if (x.j === 'done' && x.manual) { x.j = 'ok'; }
+  });
+}
+function pickCand(i) { const f = findCell(); const cd = f.x.cand[i]; document.getElementById('side-val').value = cd.v; applyVal(); }
+function markDone() {
+  const t = document.getElementById('side-comment').value.trim();
+  if (!t) { document.getElementById('side-cerr').classList.remove('hidden'); return; }
+  const f = findCell(); f.x.j = 'done'; f.x.comment = t; f.x.hist.push({ at: '2026-11-12 10:22', by: state.user, what: `確認済み: ${t}` });
+  renderReview(); toast('確認済みにしました');
+}
+function editCell(r, k) { selectCell(r, k); setTimeout(() => document.getElementById('side-val')?.focus(), 0); }
+function nextOpen() {
+  const c = cur(); const list = [];
+  c.rows.forEach(r => COLS.forEach(([k]) => { if (['warn','check'].includes(r.cells[k].j)) list.push({ r: r.id, k }); }));
+  if (!list.length) return toast('未解消の項目はありません');
+  const i = state.sel ? list.findIndex(p => c.rows.findIndex(x => x.id === p.r) * 100 + COLS.findIndex(x => x[0] === p.k) > c.rows.findIndex(x => x.id === state.sel.r) * 100 + COLS.findIndex(x => x[0] === state.sel.k)) : 0;
+  state.sel = list[i < 0 ? 0 : i]; renderReview();
+}
+function addRow() {
+  const c = cur(); const id = Math.max(0, ...c.rows.map(r => r.id)) + 1; const cells = {};
+  COLS.forEach(([k]) => cells[k] = item('', REQUIRED.includes(k) ? 'warn' : 'ok', REQUIRED.includes(k) ? `必須項目「${COLS.find(x => x[0] === k)[1]}」が空欄です` : '', { manual: true }));
+  c.rows.push({ id, cells, manual: `${state.user}、2026-11-12 10:25` }); state.sel = { r: id, k: 'desc' }; renderReview(); toast('行を追加しました');
+}
+function deleteRow(id) { const c = cur(); c.rows = c.rows.filter(r => r.id !== id); if (state.sel?.r === id) state.sel = null; renderReview(); toast('行を削除しました（履歴に残ります）'); }
+function openConfirm() {
+  const c = cur();
+  dialog(`<div class="dialog" data-id="S-04.E-23" data-f="F-12"><div class="dialog-title">確定しますか</div>
+    <div class="dialog-desc">品目 ${c.rows.length} 行を v${c.versions.length + 1} として確定します。確定した版は読み取り専用になり、Excel をダウンロードできるようになります</div>
+    <div class="mt-6 flex justify-end gap-2"><button class="btn-outline" onclick="closeDialog()">キャンセル</button><button class="btn-primary" onclick="doConfirm()">確定する</button></div></div>`);
+}
+function doConfirm() { const c = cur(); c.versions.push({ v: c.versions.length + 1, at: '2026-11-12 10:30', by: state.user, undo: '' }); c.status = '確定済み'; if (!c.firstConfirm) c.firstConfirm = '2026-11-12T10:30'; closeDialog(); state.sel = null; renderReview(); toast(`v${c.versions.length} として確定しました`); }
+function openUnconfirm() {
+  dialog(`<div class="dialog" data-id="S-04.E-29" data-f="F-12"><div class="dialog-title">確定を解除しますか</div>
+    <div class="dialog-desc">状態が確認中に戻ります。これまでの版は残ります。解除する理由を入力してください</div>
+    <textarea class="textarea" rows="3" id="u-reason" placeholder="例: 顧客から数量の訂正メールが届いたため"></textarea><div class="field-error hidden" id="u-err">理由を入力してください</div>
+    <div class="mt-6 flex justify-end gap-2"><button class="btn-outline" onclick="closeDialog()">キャンセル</button><button class="btn-primary" onclick="doUnconfirm()">解除する</button></div></div>`);
+}
+function doUnconfirm() { const t = document.getElementById('u-reason').value.trim(); if (!t) { document.getElementById('u-err').classList.remove('hidden'); return; } const c = cur(); c.versions.at(-1).undo = `${t}（2026-11-12 10:40 ${state.user}）`; c.status = '確認中'; closeDialog(); renderReview(); toast('確定を解除しました'); }
+function download() { const c = cur(); toast(`${c.name}_ItemList_v${c.versions.length}.xlsx をダウンロードしました（モック）`); }
+
+/* ===================== S-05 ===================== */
+function renderMonthly(mode) {
+  const rows = mode ? [] : state.monthly;
+  document.getElementById('m-loading').classList.toggle('hidden', mode !== 'loading');
+  document.getElementById('m-error').classList.toggle('hidden', mode !== 'error');
+  document.getElementById('m-body').innerHTML = rows.map(m => `<tr><td class="num font-medium">${m.m}</td><td class="num text-right">${m.n}</td><td class="num text-right">${m.done}</td><td class="num text-right">${m.avg}</td><td class="num text-right">${m.rate}%</td>
+    <td data-id="S-05.E-02">${m.rate >= 95 ? '<span class="badge-secondary">達成</span>' : '<span class="badge-warn">未達</span>'}</td></tr>`).join('');
+  document.getElementById('m-empty').classList.toggle('hidden', rows.length > 0 || (mode && mode !== 'empty'));
+  document.getElementById('m-body').parentElement.classList.toggle('hidden', rows.length === 0);
+}
+
+/* ===================== 共通 ===================== */
+function dialog(html) { document.getElementById('dialog-root').innerHTML = `<div class="dialog-backdrop" onclick="if(event.target===this)closeDialog()">${html}</div>`; }
+function closeDialog() { document.getElementById('dialog-root').innerHTML = ''; }
+function toast(t) { const d = document.createElement('div'); d.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-md bg-foreground px-4 py-2 text-sm text-background shadow-lg'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2200); }
+
+/* ===================== 確認用メニュー ===================== */
+const FEATURES = [
+  ['F-01','ログイン','S-01 / ヘッダーのログアウト'],['F-02','案件の登録と案件情報の変更','S-02「新規案件」/ S-03 案件情報'],['F-03','書類のアップロードと削除','S-02 登録ダイアログ / S-03 書類'],
+  ['F-04','案件一覧','S-02'],['F-05','抽出と構造化','S-03 実行の結果 / S-04 表'],['F-06','仕様の検証','S-04 セルの色・判定の理由'],['F-07','自己修正','S-04「自動」の印・サイドパネル'],
+  ['F-08','実行の管理','S-03 エージェントの実行'],['F-09','引用元の表示','S-04 サイドパネル'],['F-10','品目の手修正','S-04 表・サイドパネル・行の追加/削除'],['F-11','確認済みにする','S-04 サイドパネル'],
+  ['F-12','確定と確定解除','S-04 上部 / S-03 確定の履歴'],['F-13','確定版 Excel の出力','S-04（確定済み）'],['F-14','実行の記録','S-03 実行の履歴'],['F-15','案件の削除','S-02 行の削除 / S-03'],['F-16','月次集計','S-05'],
+];
+const STATES = {
+  'S-01': [['初期', () => { hideLoginMsgs(); document.querySelector('[data-id="S-01.E-03"]').disabled = false; }], ['読込中（認証待ち）', () => { hideLoginMsgs(); document.querySelector('[data-id="S-01.E-03"]').disabled = true; }], ['エラー（認証失敗）', () => { hideLoginMsgs(); document.getElementById('login-error').classList.remove('hidden'); }], ['セッション切れ', () => { hideLoginMsgs(); document.getElementById('login-expired').classList.remove('hidden'); }]],
+  'S-02': [['初期（一覧）', () => renderList()], ['読込中', () => renderList('loading')], ['空（案件なし）', () => renderList('empty')], ['検索結果なし', () => { document.getElementById('f-search').value = 'ZZZ'; renderList(); }], ['エラー（一覧の取得失敗）', () => renderList('error')], ['削除が拒まれた', () => toast('実行中の案件は削除できません')]],
+  'S-03': [['未実行', () => setCase(4)], ['実行中', () => { setCase(2); }], ['確認中（完了）', () => setCase(1)], ['確認中（品目なし）', () => { const c = state.cases.find(x => x.id === 4); c.status = '確認中'; c.rows = []; c.runs = [{ id:'run_20261112_100512_f1aa', phase:'完了', start:'2026-11-12 10:05', end:'2026-11-12 10:06', result:'成功（品目なし）' }]; setCase(4); }],
+             ['失敗（ファイルが開けない）', () => setCase(5)], ['失敗（LLM API のエラー）', () => { const c = state.cases.find(x => x.id === 5); c.fail = 'エージェントの処理でエラーが起きました（LLM API の応答エラー）。時間をおいて再実行してください'; setCase(5); }], ['失敗（上限到達）', () => { const c = state.cases.find(x => x.id === 5); c.fail = '上限到達（ツール呼び出し 300 回）'; setCase(5); }], ['読込中', () => { document.getElementById('d-loading').classList.remove('hidden'); }], ['同時実行の上限', () => toast('同時に実行できるのは 3 案件までです。ほかの案件の実行が終わってから始めてください')], ['書類が変更された', () => { const c = state.cases.find(x => x.id === 1); c.needRerun = true; setCase(1); }], ['確定済み', () => setCase(3)]],
+  'S-04': [['確認中（未解消あり）', () => { state.sel = null; setCase(1, 'S-04'); }], ['確認中（未解消 0）', () => { const c = state.cases.find(x => x.id === 1); c.needRerun = false; c.rows.forEach(r => Object.values(r.cells).forEach(x => { if (x.j !== 'ok') { x.j = 'done'; x.comment = 'モック: 一括で確認済み'; } })); setCase(1, 'S-04'); }],
+             ['品目なし', () => { const c = state.cases.find(x => x.id === 4); c.status = '確認中'; c.rows = []; setCase(4, 'S-04'); }], ['確定済み（読み取り専用）', () => setCase(3, 'S-04')], ['読込中', () => { document.getElementById('r-tablewrap').querySelector('table').classList.add('hidden'); document.getElementById('r-loading').classList.remove('hidden'); }], ['エラー（保存の失敗）', () => toast('保存できませんでした。もう一度お試しください')], ['確定済みの編集が拒まれた', () => toast('確定済みの版は変更できません。確定を解除してください')]],
+  'S-05': [['初期', () => renderMonthly()], ['読込中', () => renderMonthly('loading')], ['空', () => renderMonthly('empty')], ['エラー', () => renderMonthly('error')]],
+};
+function hideLoginMsgs() { ['login-error','login-expired'].forEach(i => document.getElementById(i).classList.add('hidden')); }
+function setCase(id, scr) { state.caseId = id; if (state.screen === (scr || 'S-03')) route(); else go(scr || 'S-03'); }
+function toggleRA() { const p = document.getElementById('ra-panel'); p.classList.toggle('hidden'); state.raSeen = true; document.getElementById('ra-callout').style.display = 'none'; renderRA(); }
+function renderRA() {
+  document.getElementById('ra-cur').textContent = state.screen || 'S-01';
+  document.getElementById('ra-users').innerHTML = USERS.map(u => `<button class="${u === state.user ? 'on' : ''}" onclick="state.user='${u}';document.querySelector('[data-id=&quot;S-00.E-04&quot;]').textContent='${u}';renderRA()">${u}</button>`).join('');
+  document.getElementById('ra-states').innerHTML = (STATES[state.screen] || []).map(([l], i) => `<button onclick="STATES[state.screen][${i}][1]()">${l}</button>`).join('');
+  document.getElementById('ra-features').innerHTML = FEATURES.map(([id, n, w]) => `<tr><td>✅</td><td>${id}</td><td>${n}<div style="opacity:.65">${w}</div></td></tr>`).join('');
+}
+document.addEventListener('keydown', e => { if ((e.key === '?' || e.key === 'Escape') && !['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) { if (e.key === 'Escape' && document.getElementById('dialog-root').innerHTML) return closeDialog(); toggleRA(); } });
+
+route();
+</script>
+</body>
+</html>
