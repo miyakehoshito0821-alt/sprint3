@@ -131,6 +131,7 @@ erDiagram
 | status | text | NO | '未実行' | CHECK (in '未実行', '実行中', '確認中', '失敗', '確定済み') | 案件の状態（下の状態遷移） | R-04-2 |
 | current_run_id | text | YES | null | FK → T-07.id | 結果として採用している実行。未実行・初回の実行中・初回の失敗では null | ADR-004 |
 | needs_rerun | boolean | NO | false | | 確認中・失敗で書類を変えたら true、次の実行が成功したら false（R-03-6、R-12-2） | R-03-6 |
+| version | integer | NO | 1 | CHECK (version >= 1) | 楽観ロックの版。案件の状態・内容・書類・品目を変える操作のたびに 1 増やす（07-api-ipo.md） | 段 7 ラウンド 1 |
 | created_by | uuid | NO | — | FK → T-01.id | 作成者 | N-10 |
 | created_at | timestamptz | NO | now() | | 作成日時（経過時間の起点。R-04-6） | R-04-6 |
 | first_confirmed_at | timestamptz | YES | null | | 初回の確定日時。初めて確定したときだけ書き、以後は変えない（R-04-6, R-04-7） | R-04-6 |
@@ -233,9 +234,10 @@ stateDiagram-v2
 | refine_rounds | integer | NO | 0 | CHECK (0〜2) | 自己修正の巡回数 | R-07-1, GR-10 |
 | tool_calls | integer | NO | 0 | CHECK (0〜300) | ツール呼び出しの回数 | R-08-8, GR-06 |
 | tokens_total | bigint | NO | 0 | CHECK (>= 0) | LLM のトークンの累計（入力と出力の合計） | R-08-8, GR-07 |
-| failure_code | text | YES | null | CHECK (in 'LLM_API_ERROR', 'FILE_UNREADABLE', 'ROW_LIMIT', 'CANCELLED', 'TIMEOUT', 'TOOL_CALL_LIMIT', 'TOKEN_LIMIT', 'BUDGET_LIMIT')。status = '失敗' のとき NOT NULL、それ以外は null | 失敗の理由（S-03.E-16 の文言は 04-screens.md の表）。BUDGET_LIMIT は GR-09 の安全網で、画面の文言は「上限到達（費用 $20）」 | R-08-1, R-08-8 |
+| failure_code | text | YES | null | CHECK (in 'LLM_API_ERROR', 'FILE_UNREADABLE', 'ROW_LIMIT', 'CANCELLED', 'TIMEOUT', 'TOOL_CALL_LIMIT', 'TOKEN_LIMIT', 'BUDGET_LIMIT', 'INTERRUPTED')。status = '失敗' のとき NOT NULL、それ以外は null | 失敗の理由（S-03.E-16 の文言は 04-screens.md の表）。BUDGET_LIMIT は GR-09 の安全網で、画面の文言は「上限到達（費用 $20）」。INTERRUPTED はサーバーの再起動で中断した実行（JOB-02） | R-08-1, R-08-8, JOB-02 |
 | failure_detail | text | YES | null | | 失敗の詳細（開けなかったファイル名など、文言に差し込む値） | R-08-1 |
 | trace_path | text | NO | — | UNIQUE | トレースファイルの保存先 | R-14-1 |
+| cancel_requested | boolean | NO | false | | 中止の要求（API-13 が書き、JOB-01 が見て止まる） | R-08-5 |
 | started_by | uuid | NO | — | FK → T-01.id | 実行を始めた利用者 | N-10 |
 | started_at | timestamptz | NO | now() | | 開始日時 | F-14 |
 | finished_at | timestamptz | YES | null | CHECK (実行中なら null、それ以外は NOT NULL) | 終了日時 | F-14 |
@@ -256,7 +258,7 @@ stateDiagram-v2
 |------|-----------|----------------|------|
 | [*] → 実行中 | 実行の開始 | U-01 | T-03 の遷移の条件 |
 | 実行中 → 成功 / 品目なし | TOOL-12 | システム | 完了条件 (i)〜(v) |
-| 実行中 → 失敗 | ハーネス、実行の中止 | システム / U-01（中止） | R-08-1, R-08-5, R-08-8 |
+| 実行中 → 失敗 | ハーネス（JOB-01）、実行の中止（API-13）、再起動時の回復（JOB-02） | システム / U-01（中止） | R-08-1, R-08-5, R-08-8 |
 
 ### T-08 run_documents
 

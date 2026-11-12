@@ -503,6 +503,8 @@ window.addEventListener('hashchange', route);
 function login() {
   const u = document.getElementById('login-user').value, p = document.getElementById('login-pass').value;
   document.getElementById('login-expired').classList.add('hidden');
+  if (!u || !p) { const e = document.getElementById('login-error'); e.textContent = 'ユーザー名とパスワードを入力してください'; e.classList.remove('hidden'); return; }
+  document.getElementById('login-error').textContent = 'ユーザー名またはパスワードが違います';
   if (p !== 'password') { document.getElementById('login-error').classList.remove('hidden'); return; }
   document.getElementById('login-error').classList.add('hidden');
   state.loggedIn = true; go('S-02');
@@ -785,6 +787,7 @@ const RULE_CHECK = (r) => {
 };
 function applyVal() {
   const f = findCell(); const v = document.getElementById('side-val').value.trim();
+  if (['od','wt'].includes(f.k) && v !== '' && !/^\d{1,5}(\.\d{1,2})?$/.test(v)) { const e = document.getElementById('side-err'); e.textContent = '外径・肉厚は mm の数字で入力してください（小数第 2 位まで）'; e.classList.remove('hidden'); return; }
   const before = f.x.v; f.x.v = v; f.x.manual = true; f.x.cand = f.x.k === 'qty' ? f.x.cand : f.x.cand;
   f.x.hist.push({ at: '2026-11-12 10:20', by: state.user, what: `手修正 ${before || '（空欄）'} → ${v || '（空欄）'}` });
   revalidate(f.r); renderReview(); toast('値を反映し、検証をかけ直しました');
@@ -863,9 +866,9 @@ const STATES = {
   'S-01': [['初期', () => { hideLoginMsgs(); document.querySelector('[data-id="S-01.E-03"]').disabled = false; }], ['読込中（認証待ち）', () => { hideLoginMsgs(); document.querySelector('[data-id="S-01.E-03"]').disabled = true; }], ['エラー（認証失敗）', () => { hideLoginMsgs(); document.getElementById('login-error').classList.remove('hidden'); }], ['セッション切れ', () => { hideLoginMsgs(); document.getElementById('login-expired').classList.remove('hidden'); }]],
   'S-02': [['初期（一覧）', () => renderList()], ['読込中', () => renderList('loading')], ['空（案件なし）', () => renderList('empty')], ['検索結果なし', () => { document.getElementById('f-search').value = 'ZZZ'; renderList(); }], ['エラー（一覧の取得失敗）', () => renderList('error')], ['削除が拒まれた', () => toast('実行中の案件は削除できません')]],
   'S-03': [['未実行', () => setCase(4)], ['実行中', () => { setCase(2); }], ['確認中（完了）', () => setCase(1)], ['確認中（品目なし）', () => { const c = state.cases.find(x => x.id === 4); c.status = '確認中'; c.rows = []; c.runs = [{ id:'run_20261112_100512_f1aa', phase:'完了', start:'2026-11-12 10:05', end:'2026-11-12 10:06', result:'成功（品目なし）' }]; setCase(4); }],
-             ['失敗（ファイルが開けない）', () => setCase(5)], ['失敗（LLM API のエラー）', () => { const c = state.cases.find(x => x.id === 5); c.fail = 'エージェントの処理でエラーが起きました（LLM API の応答エラー）。時間をおいて再実行してください'; setCase(5); }], ['失敗（上限到達）', () => { const c = state.cases.find(x => x.id === 5); c.fail = '上限到達（ツール呼び出し 300 回）'; setCase(5); }], ['読込中', () => { document.getElementById('d-loading').classList.remove('hidden'); }], ['同時実行の上限', () => toast('同時に実行できるのは 3 案件までです。ほかの案件の実行が終わってから始めてください')], ['書類が変更された', () => { const c = state.cases.find(x => x.id === 1); c.needRerun = true; setCase(1); }], ['確定済み', () => setCase(3)]],
+             ['失敗（ファイルが開けない）', () => setCase(5)], ['失敗（LLM API のエラー）', () => { const c = state.cases.find(x => x.id === 5); c.fail = 'エージェントの処理でエラーが起きました（LLM API の応答エラー）。時間をおいて再実行してください'; setCase(5); }], ['失敗（上限到達）', () => { const c = state.cases.find(x => x.id === 5); c.fail = '上限到達（ツール呼び出し 300 回）'; setCase(5); }], ['読込中', () => { document.getElementById('d-loading').classList.remove('hidden'); }], ['同時実行の上限', () => toast('同時に実行できるのは 3 案件までです。ほかの案件の実行が終わってから始めてください')], ['失敗（サーバーの再起動で中断）', () => { const c = state.cases.find(x => x.id === 5); c.fail = 'サーバーの再起動で中断しました。もう一度実行してください'; setCase(5); }], ['他の人が先に変更した', () => toast('他の人が先に変更しました。画面を読み込み直してください')], ['書類が変更された', () => { const c = state.cases.find(x => x.id === 1); c.needRerun = true; setCase(1); }], ['確定済み', () => setCase(3)]],
   'S-04': [['確認中（未解消あり）', () => { state.sel = null; setCase(1, 'S-04'); }], ['確認中（未解消 0）', () => { const c = state.cases.find(x => x.id === 1); c.needRerun = false; c.rows.forEach(r => Object.values(r.cells).forEach(x => { if (x.j !== 'ok') { x.j = 'done'; x.comment = 'モック: 一括で確認済み'; } })); setCase(1, 'S-04'); }],
-             ['品目なし', () => { const c = state.cases.find(x => x.id === 4); c.status = '確認中'; c.rows = []; setCase(4, 'S-04'); }], ['確定済み（読み取り専用）', () => setCase(3, 'S-04')], ['読込中', () => { document.getElementById('r-tablewrap').querySelector('table').classList.add('hidden'); document.getElementById('r-loading').classList.remove('hidden'); }], ['エラー（保存の失敗）', () => toast('保存できませんでした。もう一度お試しください')], ['確定済みの編集が拒まれた', () => toast('確定済みの版は変更できません。確定を解除してください')]],
+             ['品目なし', () => { const c = state.cases.find(x => x.id === 4); c.status = '確認中'; c.rows = []; setCase(4, 'S-04'); }], ['確定済み（読み取り専用）', () => setCase(3, 'S-04')], ['読込中', () => { document.getElementById('r-tablewrap').querySelector('table').classList.add('hidden'); document.getElementById('r-loading').classList.remove('hidden'); }], ['エラー（保存の失敗）', () => toast('保存できませんでした。もう一度お試しください')], ['確定済みの編集が拒まれた', () => toast('確定済みの版は変更できません。確定を解除してください')], ['他の人が先に変更した', () => toast('他の人が先に変更しました。画面を読み込み直してください')]],
   'S-05': [['初期', () => renderMonthly()], ['読込中', () => renderMonthly('loading')], ['空', () => renderMonthly('empty')], ['エラー', () => renderMonthly('error')]],
 };
 function hideLoginMsgs() { ['login-error','login-expired'].forEach(i => document.getElementById(i).classList.add('hidden')); }
