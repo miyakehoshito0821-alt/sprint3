@@ -48,7 +48,7 @@
 | API-10 | 書類を外す | DELETE /api/v1/cases/{case_id}/documents/{document_id} | 書類（と、その添付）を外す | 要 | U-01 | S-03.E-09 | F-03 | T-03, T-04 | T-04, T-08, T-11, T-12（CASCADE）, T-03, T-14、原本ファイル | 楽観ロック |
 | API-11 | 実行の開始 | POST /api/v1/cases/{case_id}/runs | エージェントの実行を始める（JOB-01 を起動） | 要 | U-01 | S-03.E-12, S-03.E-19 | F-08 | T-03, T-04, T-07 | T-07, T-08, T-03, T-14 | 楽観ロック＋状態（実行中は E-STATE） |
 | API-12 | 実行の状態 | GET /api/v1/cases/{case_id}/execution-status | 実行中の段階と件数、終わり方を返す | 要 | U-01 | S-03（実行中のあいだ 2 秒ごと） | F-08 | T-03, T-07, T-08 | — | 読み取り |
-| API-13 | 実行の中止 | POST /api/v1/cases/{case_id}/runs/current/cancel | 実行中の実行を止める | 要 | U-01 | S-03.E-15 | F-08 | T-03, T-07 | T-07, T-03, T-14（JOB-01 が T-08〜T-12 の破棄） | 状態（実行中でなければ E-STATE） |
+| API-13 | 実行の中止 | POST /api/v1/cases/{case_id}/runs/current/cancel | 実行中の実行を止める | 要 | U-01 | S-03.E-15 | F-08 | T-03, T-07 | T-07, T-03, T-14（JOB-01 が T-09〜T-12 の破棄） | 状態（実行中でなければ E-STATE） |
 | API-14 | 品目の表 | GET /api/v1/cases/{case_id}/items | 採用中の実行の全品目行と全項目を返す | 要 | U-01 | S-04（表示時） | F-05, F-06, F-07, F-10 | T-03, T-09, T-10, T-11, T-04, T-15 | — | 読み取り |
 | API-15 | 項目の詳細 | GET /api/v1/cases/{case_id}/items/{item_id}/fields/{field_name}/detail | 引用元・候補・項目の履歴を返す | 要 | U-01 | S-04.E-11（選んだとき）, S-04.E-16 | F-09, F-10, F-11 | T-10, T-11, T-12, T-13, T-04, T-01 | — | 読み取り |
 | API-16 | PDF のページ画像 | GET /api/v1/documents/{document_id}/pages/{page}.png | 引用元の PDF のページを画像で返す | 要 | U-01 | S-04.E-17 | F-09 | T-04、原本ファイル | — | 読み取り |
@@ -61,7 +61,7 @@
 | API-23 | 確定版 Excel | GET /api/v1/cases/{case_id}/versions/latest/excel | 最新の版を .xlsx で返す | 要 | U-01 | S-04.E-24 | F-13 | T-03, T-15 | — | 読み取り |
 | API-24 | 月次集計 | GET /api/v1/stats/monthly | 月ごとの件数・平均作業時間・期限遵守率を返す | 要 | U-01 | S-05（表示時） | F-16 | T-03 | — | 読み取り |
 | JOB-01 | エージェントの実行 | なし（API-11 が FastAPI の中の背景の処理として起動） | AG-01 を動かし、結果を採用するか破棄する | — | システム | なし（API-11） | F-05〜F-08, F-14 | T-03〜T-12, T-16 | T-04, T-07〜T-12, T-03、トレースファイル、添付のファイル | 1 実行 1 回（run_id ごと） |
-| JOB-02 | 中断した実行の回復 | なし（FastAPI の起動時） | 実行中のまま残った実行を失敗にする | — | システム | なし（起動時） | F-08 | T-07, T-03 | T-07, T-03, T-08〜T-12 | 自然（実行中が無ければ何もしない） |
+| JOB-02 | 中断した実行の回復 | なし（FastAPI の起動時） | 実行中のまま残った実行を失敗にする | — | システム | なし（起動時） | F-08 | T-07, T-03 | T-07, T-03, T-09〜T-12 | 自然（実行中が無ければ何もしない） |
 
 ## 2. ジャーニーフロー（J- → S- → API- → T-）
 
@@ -369,10 +369,10 @@ POST /api/v1/cases
 
 1. 認証
 2. T-03 を読む（無い → E-NOT-FOUND）
-3. T-04 の書類を読む。表示する実行（実行中ならその実行、無ければ current_run_id）の T-08 の読込状態を付ける。実行が無い書類は「未読込」
+3. T-04 の書類を読む。表示する実行（その案件の最新の実行。実行中ならその実行）の T-08 の読込状態を付ける。その実行に T-08 が無い書類は「未読込」（ADR-005）
 4. T-07 のその案件の実行を新しい順に全件読む
 5. T-15 の版を古い順に全件読む（T-01 で確定者・解除者の氏名を付ける）
-6. 表示する実行の件数（品目・警告・要確認・自動修正・自己修正の巡回数）を T-07 から読む
+6. 表示する実行の件数（品目・警告・要確認・自動修正・自己修正の巡回数）と失敗の理由を T-07 から読む
 
 **Output（成功）** — 200
 
@@ -380,7 +380,7 @@ POST /api/v1/cases
 |-----------|-----|------|---------|
 | case | CaseSummary ＋ `needs_rerun: boolean` | 案件 | T-03 |
 | documents | `[{id, file_name, kind, parent_document_id, size_bytes, page_count, read_status: "未読込" \| "読込中" \| "読込済" \| "スキップ" \| "読込失敗", skip_reason}]` | 書類（S-03.E-08, E-23） | T-04, T-08 |
-| current_run | `{id, status, phase, docs_done, docs_total, line_count, warn_count, check_count, auto_fixed_count, refine_rounds, failure_code, failure_detail, started_at, finished_at}` \| null | 表示する実行（S-03.E-13〜E-17） | T-07 |
+| current_run | `{id, status, phase, docs_done, docs_total, line_count, warn_count, check_count, auto_fixed_count, refine_rounds, failure_code, failure_detail, started_at, finished_at}` \| null | 表示する実行 = その案件の最新の実行（S-03.E-13〜E-17）。名前は current_run だが、採用中の実行（T-03.current_run_id）とは限らない | T-07 |
 | runs | `[{id, status, phase, started_at, finished_at, failure_code, failure_detail}]` | 実行の履歴（S-03.E-21） | T-07 |
 | versions | `[{version_no, confirmed_at, confirmed_by_name, unconfirmed_at, unconfirmed_by_name, unconfirm_reason}]` | 確定の履歴（S-03.E-20） | T-15, T-01 |
 
@@ -1092,16 +1092,16 @@ PATCH /api/v1/cases/9a1e…/items/41c2…/fields/wt
 | ID | 起動 | 処理 | 読む / 書く (T-) | 失敗時 | 再実行 | 由来 |
 |----|------|------|-----------------|--------|--------|------|
 | JOB-01 | API-11 が FastAPI の中の背景の処理として起動。1 実行に 1 つ | 下の手順 | 読む: T-03〜T-06, T-16 ／ 書く: T-04（添付）, T-07〜T-12, T-03、トレースファイル、添付のファイル | 下の手順の 6 | 新しい実行（API-11）としてだけ行う。同じ run_id で 2 回動かさない | F-05〜F-08, F-14 |
-| JOB-02 | FastAPI の起動時に 1 回 | T-07 の status が実行中の行をすべて失敗（failure_code INTERRUPTED）にし、finished_at を書き、その実行の T-08〜T-12 の行を消す。その案件の status を失敗にする（current_run_id は変えない） | T-07, T-03, T-08〜T-12 | 起動のログに残し、起動は続ける | 起動のたび | F-08（段 7 ラウンド 1） |
+| JOB-02 | FastAPI の起動時に 1 回 | T-07 の status が実行中の行をすべて失敗（failure_code INTERRUPTED）にし、finished_at を書き、その実行の T-09〜T-12 の行を消す（T-08 は残す。ADR-005）。その案件の status を失敗にする（current_run_id は変えない） | T-07, T-03, T-09〜T-12 | 起動のログに残し、起動は続ける | 起動のたび | F-08（段 7 ラウンド 1） |
 
 **JOB-01 の手順**
 
 1. Claude Agent SDK を 03-agent.md Part 2 の設定（GR-01〜GR-11）で用意し、AG-01 を `claude-sonnet-5-5` で動かす。対象の case_id と run_id はハーネスが持ち、ツールに渡す（GR-02）
 2. トレース `backend/traces/{run_id}.jsonl` を開き、ツールの呼び出しの前後・思考の要約・ツール呼び出しのあいだのテキスト・サブエージェントの開始と終了を 1 行ずつ書く（N-09, R-14-2）
-3. ツールの呼び出しのたびに T-07.tool_calls を、LLM の応答のたびに T-07.tokens_total を足す。上限（300 回、200 万、10 分、$20）に達したら止める（GR-06〜GR-09）。中止の要求（API-13）があれば止める
+3. 抽出サブエージェントに書類を割り当てるとき、その書類の T-08 を読込中にする。TOOL-02 / TOOL-03 / TOOL-04 が FILE_UNREADABLE を返したら、その書類の T-08 を読込失敗にしてから手順 6 で止める（ADR-005）。ツールの呼び出しのたびに T-07.tool_calls を、LLM の応答のたびに T-07.tokens_total を足す。上限（300 回、200 万、10 分、$20）に達したら止める（GR-06〜GR-09）。中止の要求（API-13）があれば止める
 4. TOOL-11 の呼び出しで T-07 の phase と件数を書く（API-12 がこれを読む）
-5. TOOL-12 が ok を返したら、1 つのトランザクションで: T-07 を成功か品目なしにし、finished_at・件数を書く → T-03.current_run_id を付け替え、status を確認中、needs_rerun を false、version を 1 増やす → 前の current_run_id の T-08〜T-12 の行を消す（R-08-3）
-6. 止まったとき（FILE_UNREADABLE、ROW_LIMIT、LLM_API_ERROR、TIMEOUT、TOOL_CALL_LIMIT、TOKEN_LIMIT、BUDGET_LIMIT、CANCELLED）は、1 つのトランザクションで: T-07 を失敗にし、failure_code・failure_detail・finished_at を書く → その実行の T-08〜T-12 の行を消す（R-08-2）→ T-03.status を失敗にし、version を 1 増やす（current_run_id は変えない）。トレースは残す（R-14-4）
+5. TOOL-12 が ok を返したら、1 つのトランザクションで: T-07 を成功か品目なしにし、finished_at・件数を書く → T-03.current_run_id を付け替え、status を確認中、needs_rerun を false、version を 1 増やす → 前の current_run_id の T-09〜T-12 の行を消す（T-07・T-08 は残す。R-08-3、ADR-005）
+6. 止まったとき（FILE_UNREADABLE、ROW_LIMIT、LLM_API_ERROR、TIMEOUT、TOOL_CALL_LIMIT、TOKEN_LIMIT、BUDGET_LIMIT、CANCELLED）は、1 つのトランザクションで: T-07 を失敗にし、failure_code・failure_detail・finished_at を書く → その実行の T-09〜T-12 の行を消す（T-08 は残す。R-08-2、ADR-005）→ T-03.status を失敗にし、version を 1 増やす（current_run_id は変えない）。トレースは残す（R-14-4）
 
 ## 5. 外部サービス呼び出し
 
