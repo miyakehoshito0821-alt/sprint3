@@ -1,0 +1,44 @@
+"""結合テストの準備（09-verification.md 冒頭）。
+
+Docker Compose の db にテスト専用のデータベース test_salt_pipe を作り直し、
+マイグレーションと初期データを当てる。
+各テストのあとに業務データを消し、初期状態（初期データだけ）に戻す。
+"""
+
+import os
+from collections.abc import Iterator
+
+import pytest
+from sqlalchemy import Engine, create_engine, text
+from sqlalchemy.engine import URL, make_url
+
+from app.db.migrate import upgrade_to_head
+
+TEST_DATABASE = "test_salt_pipe"
+
+
+@pytest.fixture(scope="session")
+def database_url() -> URL:
+    base = make_url(os.environ["DATABASE_URL"])
+    admin = create_engine(base, isolation_level="AUTOCOMMIT")
+    with admin.connect() as connection:
+        connection.execute(text(f"DROP DATABASE IF EXISTS {TEST_DATABASE} WITH (FORCE)"))
+        connection.execute(text(f"CREATE DATABASE {TEST_DATABASE}"))
+    admin.dispose()
+    url = base.set(database=TEST_DATABASE)
+    upgrade_to_head(url.render_as_string(hide_password=False))
+    return url
+
+
+@pytest.fixture(scope="session")
+def engine(database_url: URL) -> Iterator[Engine]:
+    created = create_engine(database_url)
+    yield created
+    created.dispose()
+
+
+@pytest.fixture(autouse=True)
+def clean_business_data(engine: Engine) -> Iterator[None]:
+    yield
+    with engine.begin() as connection:
+        connection.execute(text("TRUNCATE sessions, cases CASCADE"))

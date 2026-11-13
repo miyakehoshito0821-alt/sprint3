@@ -27,3 +27,14 @@ def test_create_app_logs_missing_names_as_one_json_line_and_refuses(
     record = json.loads(capsys.readouterr().out.strip())
     assert record["level"] == "error"
     assert record["missing"] == ["CLAUDE_MODEL", "TRACE_DIR"]
+
+
+def test_app_factory_checks_settings_then_migrates_to_head(monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.main as main
+
+    calls: list[str] = []
+    monkeypatch.setattr(main, "create_app", lambda: calls.append("settings") or FastAPI())
+    monkeypatch.setattr(main, "upgrade_to_head", lambda url: calls.append(f"migrate {url}"))
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://u:p@db:5432/x")
+    main.app_factory()
+    assert calls == ["settings", "migrate postgresql+psycopg://u:p@db:5432/x"]

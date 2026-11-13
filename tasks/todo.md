@@ -56,13 +56,13 @@
 **Description:** SQLAlchemy のモデルと Alembic の最初のマイグレーションで、06-data-model.md §3 の全テーブル・制約・インデックス（§4）を作る。初期データは T-01（`SEED_USER_n_*` から、パスワードは argon2 のハッシュ）と T-05 の 4 規格。backend の起動時にマイグレーションを最新まで当てる。テスト用データベース `test_salt_pipe` を作り直す pytest の fixture を作る。
 
 **Acceptance criteria:**
-- [ ] 起動のたびにマイグレーションが最新まで当たり、T-01 に 3 名・T-05 に 4 行が入る
-- [ ] 06 §3 の CHECK・UNIQUE・FK のそれぞれに違反する行が拒まれる（TC-137 の 1 行目）
-- [ ] `alembic downgrade -1` で戻せる
+- [x] 起動のたびにマイグレーションが最新まで当たり、T-01 に 3 名・T-05 に 4 行が入る
+- [x] 06 §3 の CHECK・UNIQUE・FK のそれぞれに違反する行が拒まれる（TC-137 の 1 行目）
+- [x] `alembic downgrade -1` で戻せる
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k tc137`
-- [ ] Manual check: `docker compose exec db psql` で T-01 のパスワードが平文でない
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/integration -k tc137`
+- [x] Manual check: `docker compose exec db psql` で T-01 のパスワードが平文でない
 
 **Dependencies:** Task 1
 

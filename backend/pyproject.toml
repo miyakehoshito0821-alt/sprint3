@@ -4,7 +4,11 @@ version = "0.1.0"
 description = "引合書整理エージェントの backend（FastAPI）"
 requires-python = ">=3.15"
 dependencies = [
+    "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
     "fastapi>=0.162.5",
+    "psycopg[binary]>=3.3.9",
+    "sqlalchemy>=2.1.8",
     "uvicorn>=0.54.0",
 ]
 
@@ -21,6 +25,10 @@ target-version = "py315"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.isort]
+# alembic/ ディレクトリ（マイグレーション）と名前が同じため、外部のパッケージだと明示する
+known-third-party = ["alembic"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
