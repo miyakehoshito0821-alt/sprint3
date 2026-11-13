@@ -1,0 +1,747 @@
+# Tasks: 引合書整理エージェント
+
+計画は [tasks/plan.md](plan.md)、仕様は [SPEC.md](../SPEC.md)、何を作るかの正は `docs/design/`。
+各タスクの検査は SPEC.md の Commands の every-commit の検査をすべて含む（下では、そのタスクで特に見るテストだけを書く）。
+画面のモックは `docs/design/mocks/screens.html#S-xx`（タグ `mock-agreed`）。
+
+---
+
+## Phase 1: 土台
+
+### Task 1: backend と db のコンテナ、検査コマンドの土台
+
+**Description:** `docker-compose.yml`（db・backend、ネットワーク `internal`/`edge`、ボリューム db_data・document_storage・trace_storage）、`.env.example`、uv の backend プロジェクト（FastAPI、Ruff、mypy、pytest）を作る。起動時に `.env.example` の全変数があることを確かめ、足りなければ起動しない。版は source-driven-development で選ぶ。
+
+**Acceptance criteria:**
+- [ ] `docker compose up -d --build` で db と backend が起動し、ホストから 8000・5432 に届かない
+- [ ] 変数が 1 つ欠けた `.env` では backend が起動せず、欠けた変数名をログに出す
+- [ ] SPEC.md の backend の検査コマンド（ruff format --check・ruff check・mypy・pytest tests/unit）がすべて動いて通る
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/unit`
+- [ ] Manual check: 08 §8 #4（ホストから 8000・5432 につながらない）
+
+**Dependencies:** None
+
+**Design references:** 08-infrastructure.md §1・§3・§4・§5（起動の手順 1〜3）、N-14
+
+**Files likely touched:** `docker-compose.yml`, `.env.example`, `.gitignore`, `backend/pyproject.toml`（+ `uv.lock`）, `backend/Dockerfile`, `backend/app/main.py`, `backend/app/config.py`
+
+**Estimated scope:** M
+
+### Task 2: frontend のコンテナ、`/api/*` の中継、デザイントークン
+
+**Description:** Next.js（App Router・TypeScript・Tailwind CSS・shadcn/ui）を `frontend/` に作り、compose に frontend（3000 番だけ公開、`edge` ネットワーク）を足す。`/api/*` を `BACKEND_INTERNAL_URL` に中継するだけのルートを置く。04 §3 のトークンを `globals.css` の `:root` に入れる。ESLint・Prettier・tsc・Vitest・Playwright を入れ、モックを整形の対象外にする。
+
+**Acceptance criteria:**
+- [ ] `http://localhost:3000` でページが出て、`/api/v1/...` が backend に届く（外の宛先を持たない）
+- [ ] `:root` のトークンが 04 §3 とモックの `:root` と同じ値
+- [ ] SPEC.md の frontend の検査（format:check・lint・typecheck・test・build）が通り、`docs/design/mocks/screens.html` は整形・lint の対象外
+
+**Verification:**
+- [ ] Tests pass: `npm --prefix frontend run test`
+- [ ] Build succeeds: `npm --prefix frontend run build`
+- [ ] Manual check: 08 §8 #1 の前段（3000 番でページが出る）
+
+**Dependencies:** Task 1
+
+**Design references:** 08-infrastructure.md §1・§3、04-screens.md §3、07-api-ipo.md 冒頭（方式）
+
+**Files likely touched:** `frontend/package.json`（+ lock）, `frontend/Dockerfile`, `frontend/src/app/api/[...path]/route.ts`, `frontend/src/app/globals.css`, `frontend/.prettierignore`, `docker-compose.yml`
+
+**Estimated scope:** M
+
+### Task 3: スキーマ T-01〜T-16 と初期データ（利用者 3 名・4 規格）
+
+**Description:** SQLAlchemy のモデルと Alembic の最初のマイグレーションで、06-data-model.md §3 の全テーブル・制約・インデックス（§4）を作る。初期データは T-01（`SEED_USER_n_*` から、パスワードは argon2 のハッシュ）と T-05 の 4 規格。backend の起動時にマイグレーションを最新まで当てる。テスト用データベース `test_salt_pipe` を作り直す pytest の fixture を作る。
+
+**Acceptance criteria:**
+- [ ] 起動のたびにマイグレーションが最新まで当たり、T-01 に 3 名・T-05 に 4 行が入る
+- [ ] 06 §3 の CHECK・UNIQUE・FK のそれぞれに違反する行が拒まれる（TC-137 の 1 行目）
+- [ ] `alembic downgrade -1` で戻せる
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k tc137`
+- [ ] Manual check: `docker compose exec db psql` で T-01 のパスワードが平文でない
+
+**Dependencies:** Task 1
+
+**Design references:** 06-data-model.md §1・§3・§4・§5（T-01, T-05）・§7、08 §5（手順 4）、TC-137
+
+**Files likely touched:** `backend/app/db/models.py`, `backend/alembic/env.py`, `backend/alembic/versions/0001_initial.py`, `backend/tests/conftest.py`, `backend/tests/integration/test_db_constraints.py`
+
+**Estimated scope:** M
+
+### Task 4: Claude Agent SDK への最初の疎通（スタブの境目とトレースのフック）
+
+**Description:** `app/agent/` に、SDK を呼ぶ唯一の入口（クライアントの組み立て。組み込みツールは使わない設定、独自ツール 1 つの登録、`CLAUDE_MODEL`）と、ツール呼び出しを `TRACE_DIR/{run_id}.jsonl` に書くフックを作る。テストではこの入口をスタブに差し替える。実 API に 1 回だけ届くことを確かめるコマンドを用意する。SDK の設定は公式ドキュメントで確かめ、URL をコミットメッセージに残す。
+
+**Acceptance criteria:**
+- [ ] スタブに差し替えたテストで、ダミーのツールが 1 回呼ばれ、トレースに名前・引数・戻り値の行が書かれる
+- [ ] Claude API に届かないとき（鍵が無い・ネットワーク）、例外ではなく「LLM API のエラー」として扱える形で返る
+- [ ] 組み込みツールが 1 つも使えない設定になっている（GR-01）
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/unit -k agent_client`
+- [ ] Manual check（利用者が流す。費用は 1 回分）: `docker compose exec backend uv run python -m app.agent.smoke` が実 API から応答を得て、トレースが 1 つできる
+
+**Dependencies:** Task 1
+
+**Design references:** 01-request.md §6（LLM・エージェントの作り方）、03-agent.md GR-01・GR-04・実行の記録、N-08, N-09
+
+**Files likely touched:** `backend/app/agent/client.py`, `backend/app/agent/trace.py`, `backend/app/agent/smoke.py`, `backend/tests/unit/test_agent_client.py`
+
+**Estimated scope:** S
+
+### Checkpoint A: 土台
+- [ ] 3 コンテナが起動し、every-commit の検査がすべて通る
+- [ ] 利用者が Task 4 の実 API の疎通を確かめた
+
+---
+
+## Phase 2: J-01-2 受領
+
+### Task 5: ログイン・ログアウト・ログイン中の利用者（API-01〜03）と共通の守り
+
+**Description:** API-01〜03 と、全操作に効く共通の仕組みを作る: セッション Cookie（T-02 にトークンのハッシュ、8 時間）、ログイン必須、GET 以外の Origin の確認、本文の Content-Type の制限、共通エラー形式、request_id つきの JSON ログ。
+
+**Acceptance criteria:**
+- [ ] 3 名がそれぞれ入れ、誤ったパスワードでは R-01-3 の文言の E-LOGIN-FAILED（TC-001, TC-002, TC-005）
+- [ ] 8 時間を過ぎた・ログインしていない操作は E-UNAUTHORIZED、Origin 違いは E-FORBIDDEN（TC-003, TC-004, TC-086, TC-087, TC-103）
+- [ ] ログアウトでセッションが消え、2 回目も 204（TC-094）
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc001 or tc002 or tc003 or tc004 or tc086 or tc087 or tc094 or tc103" && docker compose exec backend uv run pytest tests/unit -k tc005`
+
+**Dependencies:** Task 3
+
+**Design references:** F-01、R-01-1〜R-01-6、AC-01-1〜AC-01-5、API-01〜API-03、07 冒頭（認証・書き込みの守り・共通エラー形式）、T-01, T-02、N-07、08 §7（ログ）
+
+**Files likely touched:** `backend/app/api/auth.py`, `backend/app/api/deps.py`, `backend/app/api/errors.py`, `backend/app/api/middleware.py`, `backend/tests/integration/test_auth.py`
+
+**Estimated scope:** M
+
+### Task 6: S-01 ログインと S-00 共通ヘッダー
+
+**Description:** S-01 と、ログイン後の全画面に出る S-00 を作る。API クライアント（共通エラー形式）、E-UNAUTHORIZED のときに S-01 へ移って S-01.E-06 を出す仕組み、トースト、04 の文言を置く `messages.ts` を作る。
+
+**Acceptance criteria:**
+- [ ] ログインすると S-02（この時点では空のページ）に移り、ヘッダーに操作者名が出る。ログアウトで S-01 に戻る
+- [ ] 空入力・失敗・セッション切れの文言と表示位置が 04-screens.md S-01 のとおり
+- [ ] TC-139 の状態（初期・読込中・エラー・セッション切れ）がモック #S-01 と並べて一致する
+
+**Verification:**
+- [ ] Tests pass: `npm --prefix frontend run test`
+- [ ] Manual check: TC-139 を Playwright で撮って並べ、人が見る（1280 / 1920）
+
+**Dependencies:** Task 2, Task 5
+
+**Design references:** S-00, S-01（モック #S-01・#S-02 の上部）、04 §1 共通レイアウト・共通のエラー表示、API-01〜API-03、TC-139
+
+**Files likely touched:** `frontend/src/app/login/page.tsx`, `frontend/src/app/(app)/layout.tsx`, `frontend/src/lib/api/client.ts`, `frontend/src/lib/messages.ts`, `frontend/src/components/toast.tsx`
+
+**Estimated scope:** M
+
+### Task 7: 案件の登録と変更（API-05, API-08）、回答期限
+
+**Description:** 回答期限の計算（R-02-5）、案件の登録と変更、T-14 の操作の記録、楽観ロック（T-03.version → E-STALE）と状態による拒否（E-STATE）の共通の仕組みを作る。
+
+**Acceptance criteria:**
+- [ ] 登録で状態「未実行」・作成者・作成日時・回答期限が入り、変更で期限が計算し直される（TC-006, TC-007, TC-009, TC-123）
+- [ ] R-02-1〜R-02-4 に反する入力・重複名は登録されず、各文言が出る（TC-008）
+- [ ] 実行中・確定済みでは変更できず、古い version は E-STALE（TC-010, TC-090 の API-08）
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/unit -k "tc007 or tc123" && docker compose exec backend uv run pytest tests/integration -k "tc006 or tc008 or tc009 or tc010 or tc090"`
+
+**Dependencies:** Task 5
+
+**Design references:** F-02、R-02-1〜R-02-8、AC-02-1〜AC-02-5、API-05, API-08、T-03, T-14、TC-006〜TC-010, TC-090, TC-123
+
+**Files likely touched:** `backend/app/domain/due_date.py`, `backend/app/api/cases.py`, `backend/app/db/case_repo.py`, `backend/tests/unit/test_due_date.py`, `backend/tests/integration/test_cases_write.py`
+
+**Estimated scope:** M
+
+### Task 8: 案件一覧（API-04）と期限内・経過時間
+
+**Description:** API-04（全件、期限の近い順、CaseSummary）と、期限内・期限超過（R-04-7）と経過時間（R-04-6）の計算を作る。
+
+**Acceptance criteria:**
+- [ ] 期限の近い順に並ぶ（TC-016）。状態の絞り込みと案件名の検索に要る項目が返る（TC-017, TC-018 は画面の側。ここでは返る値を確かめる）
+- [ ] 期限内・期限超過と経過時間が R-04-6・R-04-7 のとおり（TC-019, TC-020, TC-124, TC-125）
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/unit -k "tc124 or tc125" && docker compose exec backend uv run pytest tests/integration -k "tc016 or tc019 or tc020"`
+
+**Dependencies:** Task 7
+
+**Design references:** F-04、R-04-1〜R-04-7、AC-04-1〜AC-04-5、API-04（CaseSummary）、T-03, T-09、TC-016〜TC-020, TC-124, TC-125
+
+**Files likely touched:** `backend/app/domain/case_metrics.py`, `backend/app/api/cases.py`, `backend/tests/unit/test_case_metrics.py`, `backend/tests/integration/test_cases_list.py`
+
+**Estimated scope:** S
+
+### Task 9: 書類の追加と外す（API-09, API-10）
+
+**Description:** multipart の書類の追加（形式・20MB・20 個の上限、sha256、`DOCUMENT_STORAGE_DIR` への保存）と、書類を外す（添付ごと、ファイルの物理削除）を作る。確認中の案件で書類を変えたら再実行が要る印を立てる。
+
+**Acceptance criteria:**
+- [ ] .xlsx・文字の PDF・スキャン PDF・.eml を上げられ、外せる（TC-011）
+- [ ] .xls・.msg・.docx、20MB 超え、21 個目は各エラーコードと文言で拒む。ちょうど 20MB・20 個は受け付ける（TC-012, TC-013, TC-100 のファイルの部分）
+- [ ] 確認中で書類を変えると再実行が要る状態になり、実行中・確定済みでは変えられない（TC-014, TC-015）
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc011 or tc012 or tc013 or tc014 or tc015 or tc100"`
+
+**Dependencies:** Task 7
+
+**Design references:** F-03、R-03-1〜R-03-7、AC-03-1〜AC-03-5、API-09, API-10、T-03, T-04, T-14、N-04、TC-011〜TC-015, TC-100
+
+**Files likely touched:** `backend/app/api/documents.py`, `backend/app/storage/documents.py`, `backend/app/db/document_repo.py`, `backend/tests/integration/test_documents.py`
+
+**Estimated scope:** M
+
+### Task 10: S-02 案件一覧と新規案件ダイアログ
+
+**Description:** S-02 の表・状態の絞り込み・案件名の検索・新規案件ダイアログ（案件名・受領日・書類の同時アップロード → 登録後に S-03 へ）を作る。実行中の案件があるあいだ 10 秒ごとに API-04 を呼ぶ。
+
+**Acceptance criteria:**
+- [ ] 一覧・絞り込み・検索・登録が 04 S-02 の操作表どおりに動く（TC-017, TC-018 の画面の側、TC-006 の画面からの経路）
+- [ ] 入力のエラーの文言と位置が 04 S-02 の表のとおり
+- [ ] TC-140 の 7 状態がモック #S-02 と一致する
+
+**Verification:**
+- [ ] Tests pass: `npm --prefix frontend run test`
+- [ ] Manual check: TC-140 を撮って並べ、人が見る
+
+**Dependencies:** Task 6, Task 8, Task 9
+
+**Design references:** S-02（モック #S-02）、F-02, F-03, F-04、API-04, API-05, API-09、TC-140
+
+**Files likely touched:** `frontend/src/app/(app)/cases/page.tsx`, `frontend/src/components/cases/case-table.tsx`, `frontend/src/components/cases/new-case-dialog.tsx`, `frontend/src/lib/api/cases.ts`
+
+**Estimated scope:** M
+
+### Task 11: S-03 案件詳細（案件情報・書類の欄）
+
+**Description:** API-06 の backend（案件・書類・読込状態・実行と確定の履歴。この時点で実行と確定は空）と、S-03 の案件情報の変更と書類の欄（ドロップ・ファイルを選ぶ・外す・書類の変更の通知）を作る。実行の欄は Task 22。
+
+**Acceptance criteria:**
+- [ ] S-03 で案件名・受領日を変えて保存でき、期限が変わる（TC-009 の画面の経路）
+- [ ] 書類を足す・外すと表が変わり、エラーは S-03.E-10 に文言どおり出る（TC-011〜TC-013 の画面の経路）
+- [ ] TC-141 のうち 未実行・読込中・書類が変更された の状態がモック #S-03 と一致する
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k api06`
+- [ ] Manual check: TC-141 の該当状態を撮って並べ、人が見る
+
+**Dependencies:** Task 9, Task 10
+
+**Design references:** S-03.E-01〜E-11（モック #S-03）、API-06, API-08〜API-10、F-02, F-03
+
+**Files likely touched:** `backend/app/api/cases.py`, `frontend/src/app/(app)/cases/[caseId]/page.tsx`, `frontend/src/components/case-detail/case-info.tsx`, `frontend/src/components/case-detail/documents-panel.tsx`
+
+**Estimated scope:** M
+
+### Task 12: 案件の削除（API-07、S-02・S-03 の削除）
+
+**Description:** API-07（行の CASCADE、原本とトレースのファイルの物理削除、実行中は拒む）と、S-02.E-18・S-03.E-22 の削除の確認ダイアログを作る。
+
+**Acceptance criteria:**
+- [ ] 了承しないと何も消えない。実行中の案件は削除できない（TC-073, TC-075）
+- [ ] 削除後に行・原本・トレースが 1 つも残らない（TC-074, TC-108、TC-137 の 2 行目）
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc073 or tc074 or tc075 or tc108 or tc137"`
+
+**Dependencies:** Task 11
+
+**Design references:** F-15、R-15-1〜R-15-4、AC-15-1〜AC-15-3、API-07、S-02.E-18, S-03.E-22、N-12、08 §6、TC-073〜TC-075, TC-108
+
+**Files likely touched:** `backend/app/api/cases.py`, `backend/app/storage/documents.py`, `backend/tests/integration/test_case_delete.py`, `frontend/src/components/cases/delete-case-dialog.tsx`
+
+**Estimated scope:** S
+
+### Checkpoint B: 受領
+- [ ] ログイン → 登録（書類つき）→ 詳細 → 変更 → 削除が画面で通る
+- [ ] every-commit の検査がすべて通る
+- [ ] 利用者のレビュー
+
+---
+
+## Phase 3: J-01-3 整理（エージェント）
+
+### Task 13: サンプル 5 案件とテスト用の書類（fixtures）
+
+**Description:** `backend/tests/fixtures/samples/01〜05/` に架空のサンプル案件の書類と正解の Item List（JSON）を、生成スクリプトで作る。あわせて、壊れた PDF・品目の無い PDF・200 行と 201 行の案件の書類を作る。社外秘の実データは使わない。開発用の依存 reportlab・Pillow は plan.md の決定（2026-11-13）で承認済み。
+
+**Acceptance criteria:**
+- [ ] サンプル 1〜5 が EVAL-01〜05 の入力例のとおりの特徴を持つ（.xlsx だけ／文字の PDF／スキャン PDF（かすれ 1 箇所）／添付つき .eml（対応しない添付を含む）／inch・数量の食い違い・規格の不整合・納期なしの混在）
+- [ ] 各サンプルの正解 JSON が 13 列の定義（R-05-1〜R-05-5）に従う
+- [ ] 生成スクリプトを流し直すと同じファイルができる
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/unit -k fixtures`（正解 JSON の形の検査）
+- [ ] Manual check: 各サンプルを開いて、特徴が入っていることを人が見る
+
+**Dependencies:** Task 3
+
+**Design references:** 09 冒頭（テストデータ）、03-agent.md EVAL-01〜EVAL-08、R-05-1〜R-05-5、ENV-01
+
+**Files likely touched:** `backend/tests/fixtures/generate.py`, `backend/tests/fixtures/samples/0n/*`, `backend/tests/fixtures/samples/0n/expected.json`, `backend/tests/unit/test_fixtures.py`
+
+**Estimated scope:** M
+
+### Task 14: 規格表の CSV と投入（T-06, T-16）
+
+**Description:** サンプル 5 案件に出てくる外径・肉厚とグレードを、公開されている代表的な寸法表から手で起こした CSV にし、2 つ目のマイグレーションで T-06・T-16 に入れる。CSV の先頭に出どころを書く。
+
+**Acceptance criteria:**
+- [ ] サンプルに出てくる正しい寸法・グレードはすべて CSV にあり、サンプル 5 の「規格の不整合」の値は無い
+- [ ] マイグレーションで投入され、downgrade で消える
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k standards_seed`
+
+**Dependencies:** Task 13
+
+**Design references:** 06-data-model.md §5（T-06, T-16）、T-05, T-06, T-16、R-06-1 (b)(c)、R-06-2
+
+**Files likely touched:** `backend/app/db/seed/standard_dimensions.csv`, `backend/app/db/seed/standard_grades.csv`, `backend/alembic/versions/0002_standards.py`, `backend/tests/integration/test_standards_seed.py`
+
+**Estimated scope:** S
+
+### Task 15: 計算だけのツール（TOOL-07 単位、TOOL-08 納期）
+
+**Description:** 単位の換算（inch・m・ft → mm、SRL・DRL は記号、それ以外の長さの表記は unparsed）と納期の正規化を、副作用の無い関数として作る。
+
+**Acceptance criteria:**
+- [ ] TC-126 の入力が期待どおりに換算される
+- [ ] SRL・DRL・固定長・`5-7m` が AC-05-4 のとおり（TC-024）
+- [ ] 「受注後 12 週」→ `ARO 12 weeks`、日付 → `YYYY-MM-DD`、それ以外は null と理由（TC-025）
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/unit -k "tc024 or tc025 or tc126"`
+
+**Dependencies:** Task 1
+
+**Design references:** TOOL-07, TOOL-08、R-05-2, R-05-3, R-05-5、AC-05-4, AC-05-5、TC-024, TC-025, TC-126
+
+**Files likely touched:** `backend/app/agent/tools/units.py`, `backend/app/agent/tools/delivery.py`, `backend/tests/unit/test_units.py`, `backend/tests/unit/test_delivery.py`
+
+**Estimated scope:** S
+
+### Task 16: 書類を読むツール（TOOL-01〜TOOL-05）
+
+**Description:** 書類の一覧、.xlsx のセル（openpyxl）、PDF のページのテキスト（pypdfium2、1 回 10 ページまで）、PDF のページ画像（長辺 2000px まで）、.eml の展開（標準の email、添付を T-04 と T-08 に足し、対応しない形式はスキップ）を作る。`doc_id` はその実行の書類だけ受け付ける（GR-02）。原本は読み取り専用で開く（GR-03）。
+
+**Acceptance criteria:**
+- [ ] サンプル 1〜4 の書類をそれぞれ読め、引用元に要るセル番地・ページ・行番号が返る
+- [ ] 壊れた PDF は「FILE_UNREADABLE」、別の実行の doc_id は「DOC_NOT_IN_RUN」（TC-130 の 2 行目）
+- [ ] .eml の添付が書類の一覧に増え、対応しない添付が「スキップ」になる
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tool01 or tool02 or tool03 or tool04 or tool05 or tc130"`
+
+**Dependencies:** Task 9, Task 13
+
+**Design references:** TOOL-01〜TOOL-05、GR-02, GR-03、T-04, T-08、R-03-5、TC-130
+
+**Files likely touched:** `backend/app/agent/tools/documents.py`, `backend/app/agent/tools/readers.py`, `backend/app/agent/tools/eml.py`, `backend/tests/integration/test_reader_tools.py`
+
+**Estimated scope:** M
+
+### Task 17: 仕様の検証と規格表（TOOL-09, TOOL-06）
+
+**Description:** 規格表を引くツールと、品目行の全項目に判定（ok／check／warn）と理由を付ける検証を作る。規則 (a)〜(f)、判読できない箇所、換算できない長さ、未知の規格には (b)(c) をかけない、別の書類の同じ品目のまとめと食い違いの候補（R-06-7）、未解消の数え方（R-06-4）。理由の文言は 04 S-04 の判定の理由の表のとおり。決定的（同じ入力に同じ出力）。
+
+**Acceptance criteria:**
+- [ ] TC-031〜TC-038 と TC-127 の各規則の期待どおりの判定と理由
+- [ ] 未知の規格に (b)(c) をかけない（TC-085）、同じ品目のまとめ（TC-128）、未解消の行（TC-129）
+- [ ] 同じ入力に 2 回かけて同じ結果（TC-037）
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/unit -k "tc031 or tc032 or tc033 or tc034 or tc035 or tc036 or tc037 or tc038 or tc085 or tc127 or tc128 or tc129"`
+
+**Dependencies:** Task 14
+
+**Design references:** F-06、R-06-1〜R-06-7、AC-06-1〜AC-06-8、TOOL-06, TOOL-09、T-05, T-06, T-09〜T-12, T-16、04 S-04 判定の理由
+
+**Files likely touched:** `backend/app/domain/validation.py`, `backend/app/agent/tools/validate.py`, `backend/app/agent/tools/standards.py`, `backend/tests/unit/test_validation.py`
+
+**Estimated scope:** M
+
+### Task 18: 結果の保存・進捗・完了の判定（TOOL-10〜TOOL-12）
+
+**Description:** 作業領域（run_id に属する T-09〜T-12）への extract／correct／mark_document、進捗の報告（T-07 の段階と件数）、完了条件 (i)〜(v) をプログラムで確かめて作業領域を案件の結果に移す完了の判定を作る。
+
+**Acceptance criteria:**
+- [ ] 201 行目で「ROW_LIMIT」、correct の source 無しで「SOURCE_REQUIRED」、食い違いの項目への correct で「CONFLICT_ITEM」（TC-130 の 1 行目, TC-084）
+- [ ] (i)〜(v) のどれか 1 つ欠けると ok: false と unmet、すべて満たすと ok: true で成功／品目なし（TC-131）
+- [ ] ok のときだけ案件の結果になり、案件が確認中になる（GR-03）
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc084 or tc130 or tc131"`
+
+**Dependencies:** Task 17
+
+**Design references:** TOOL-10〜TOOL-12、03-agent.md 完了条件・出力形式、GR-03, GR-05、R-05-9, R-07-5、T-07〜T-12、TC-084, TC-130, TC-131
+
+**Files likely touched:** `backend/app/agent/tools/save.py`, `backend/app/agent/tools/progress.py`, `backend/app/agent/tools/finish.py`, `backend/tests/integration/test_save_finish_tools.py`
+
+**Estimated scope:** M
+
+### Task 19: 実行の器（API-11〜13、JOB-01 の状態管理、JOB-02）
+
+**Description:** 実行の開始（同時 3 案件まで、確定済みは不可、run_id の形）、実行の状態（2 秒ごとのポーリング用）、中止、JOB-01 を FastAPI の中の背景の処理として回す器（失敗・中止で作業領域を捨てる、読込状態は残す）、起動時の JOB-02 を作る。この時点のエージェントは決まった手順でツールを呼ぶスタブ。
+
+**Acceptance criteria:**
+- [ ] 段階が 読み込み → 抽出 → 検証 → 自己修正 → 完了 の順に進む。確認中の再実行は了承しないと何も変わらない（TC-042, TC-044）
+- [ ] 実行中は R-08-4 の操作がすべてできない。3 案件まで同時に動き、4 件目は E-RUN-LIMIT、確定済みは E-STATE（TC-046, TC-047, TC-079, TC-080, TC-099 のスタブの部分）
+- [ ] 起動時に実行中のまま残った実行が INTERRUPTED の失敗になる。実行と読込状態の表に無い遷移は拒まれる（TC-095, TC-136 の T-07・T-08）
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc042 or tc044 or tc046 or tc047 or tc079 or tc080 or tc095 or tc099 or tc136"`
+
+**Dependencies:** Task 18, Task 4
+
+**Design references:** F-08、R-08-1〜R-08-8、AC-08-1, AC-08-3, AC-08-5, AC-08-6、API-11〜API-13、JOB-01, JOB-02、T-03, T-07, T-08、ADR-005
+
+**Files likely touched:** `backend/app/api/runs.py`, `backend/app/agent/job.py`, `backend/app/agent/recovery.py`, `backend/tests/integration/test_runs.py`
+
+**Estimated scope:** M
+
+### Task 20: AG-01 の組み立てとガードレール（評価・スタブ EVAL-06〜12）
+
+**Description:** オーケストレーターと抽出サブエージェント（4 並行）・再読サブエージェント（自己修正 2 巡まで）を SDK でつなぎ、ツールの部分集合・プロンプト（しないこと 5 点、13 列の定義）・上限（GR-06〜GR-11）・トレースの全項目（思考の要約、ツール呼び出しのあいだのテキスト、サブエージェントの開始と終了）を入れる。評価・スタブを作る。
+
+**Acceptance criteria:**
+- [ ] EVAL-06〜EVAL-12 が期待どおりに終わる（TC-026, TC-027, TC-043, TC-045, TC-048, TC-096, TC-116〜TC-122）
+- [ ] 自己修正の印・修正前後・理由が残り、2 巡で解消しない項目は残る（TC-040, TC-041）。上限の見張りが境目で効く（TC-132）
+- [ ] トレースが 1 実行 1 ファイルで、呼び出しの件数が実際と一致し、中止した実行にも残る（TC-070〜TC-072, TC-105）
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/eval -m stub && docker compose exec backend uv run pytest tests/unit -k tc132`
+
+**Dependencies:** Task 19, Task 16
+
+**Design references:** AG-01（03-agent.md Part 1・Part 2 全体）、F-05, F-07, F-14、GR-01〜GR-11、EVAL-06〜EVAL-12、R-05-8, R-05-9, R-07-1〜R-07-5, R-08-8、N-09
+
+**Files likely touched:** `backend/app/agent/orchestrator.py`, `backend/app/agent/subagents.py`, `backend/app/agent/prompts.py`, `backend/app/agent/guardrails.py`, `backend/tests/eval/test_eval_stub.py`
+
+**Estimated scope:** L（ファイルは 5 つ。着手時に重ければ「オーケストレーターとサブエージェント」と「上限とトレースの項目」に分ける）
+
+### Task 21: 評価・実API の仕組み（EVAL-01〜05）
+
+**Description:** サンプル 1〜5 を実 API で流し、一致率（09 冒頭の数え方）・引用元の付与率・実行時間・外への送り先・Web 検索の数・自己修正の巡回数をトレースと結果から測るテストを `real_api` の印で作る。**実 API の実行は利用者が流す**（費用がかかる）。
+
+**Acceptance criteria:**
+- [ ] `-m real_api` で TC-021〜023, TC-028〜030, TC-039, TC-097, TC-101, TC-102, TC-104, TC-111〜TC-115 が判定される
+- [ ] 一致率の数え方が 09 冒頭のとおりであることを、手で作った出力で単体テストする
+- [ ] 実 API の 3 案件同時の実行（TC-099 の実 API の部分）が測れる
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/unit -k match_rate`
+- [ ] Manual check（利用者が流す）: `docker compose exec backend uv run pytest tests/eval -m real_api` の結果を記録する
+
+**Dependencies:** Task 20, Task 13
+
+**Design references:** EVAL-01〜EVAL-05、AC-05-1〜AC-05-3, AC-05-8〜AC-05-10, AC-07-1、N-01, N-03, N-05, N-06, N-08、09 冒頭（一致率の数え方）
+
+**Files likely touched:** `backend/tests/eval/test_eval_real_api.py`, `backend/tests/eval/metrics.py`, `backend/tests/unit/test_match_rate.py`
+
+**Estimated scope:** S
+
+### Task 22: S-03 実行の欄（実行・進捗・中止・失敗・履歴）
+
+**Description:** S-03 の実行カード（実行・再実行の確認ダイアログ・2 秒ごとの進捗・中止・失敗の理由の文言・結果の件数・確認へ進む）、実行の履歴（run_id と時刻）、書類の読込状態（E-23）を作る。進捗はスクリーンリーダーが読み上げる領域にする。
+
+**Acceptance criteria:**
+- [ ] 実行 → 進捗 → 完了の件数 → 「確認へ進む」で S-04 に移れる（スタブで）
+- [ ] 失敗の理由の文言が 04 S-03 の表のとおり（9 種）。同時実行の上限はトーストの文言どおり
+- [ ] TC-141 の残りの状態（実行中・確認中・品目なし・失敗 4 種・確定済み・再実行ダイアログ）がモック #S-03 と一致する
+
+**Verification:**
+- [ ] Tests pass: `npm --prefix frontend run test`
+- [ ] Manual check: TC-141 を撮って並べ、人が見る
+
+**Dependencies:** Task 11, Task 19
+
+**Design references:** S-03.E-12〜E-23（モック #S-03）、F-08, F-14、API-06, API-11〜API-13、TC-141
+
+**Files likely touched:** `frontend/src/components/case-detail/run-panel.tsx`, `frontend/src/components/case-detail/run-history.tsx`, `frontend/src/components/case-detail/rerun-dialog.tsx`, `frontend/src/lib/api/runs.ts`
+
+**Estimated scope:** M
+
+### Checkpoint C: 整理
+- [ ] `pytest tests/eval -m stub` がすべて通る
+- [ ] 利用者が評価・実API を流し、3 分以内・一致率 90% 以上・引用元 100% を確かめた
+- [ ] 利用者のレビュー
+
+---
+
+## Phase 4: J-01-4/5 確認・修正
+
+### Task 23: 品目の表・項目の詳細・PDF のページ画像（API-14〜16）
+
+**Description:** 採用中の実行の全品目行と全項目（FieldCell、Counters）を一括で返す API-14、引用元・候補・項目の履歴を返す API-15、引用元の PDF のページを PNG で返す API-16 を作る。
+
+**Acceptance criteria:**
+- [ ] PDF・.xlsx・.eml の引用元が、それぞれページ・シートとセル番地とセルの値・本文の該当行で返る（TC-049〜TC-051 の backend の部分）
+- [ ] inch から換算した項目の引用元に原本の inch 表記が返る（TC-052）
+- [ ] 無い案件・項目・ページは E-NOT-FOUND
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc049 or tc050 or tc051 or tc052 or api14 or api16"`
+
+**Dependencies:** Task 20
+
+**Design references:** F-09、R-09-1〜R-09-6、AC-09-1〜AC-09-4、API-14〜API-16（FieldCell, Counters）、T-09〜T-13, T-04、N-02
+
+**Files likely touched:** `backend/app/api/items.py`, `backend/app/db/item_repo.py`, `backend/app/storage/pdf_pages.py`, `backend/tests/integration/test_items_read.py`
+
+**Estimated scope:** M
+
+### Task 24: S-04 の表示（表・サイドパネル・引用元）
+
+**Description:** S-04 の上部（見出し・残り件数）、Excel 風の表（判定の色とバッジ、「自動」の印）、セルを選んだときのサイドパネル（引用元・PDF の画像と強調・判定の理由・自動修正の前後・候補・履歴）、「次の未解消へ」「未解消だけ」を作る。
+
+**Acceptance criteria:**
+- [ ] セルを選ぶと、原本の該当箇所がサイドパネルに出る（TC-049〜TC-051 の画面の経路）
+- [ ] 判定が色とバッジの文字の両方で出る。「次の未解消へ」が未解消のセルを順に選ぶ
+- [ ] TC-142 のうち 確認中（未解消あり・0）・品目なし・読込中・セルを選んだサイドパネル がモック #S-04 と一致する
+
+**Verification:**
+- [ ] Tests pass: `npm --prefix frontend run test`
+- [ ] Manual check: TC-142 の該当状態を撮って並べ、人が見る
+
+**Dependencies:** Task 22, Task 23
+
+**Design references:** S-04.E-01〜E-19, E-26, E-28, E-32（モック #S-04）、F-05〜F-07, F-09、API-14〜API-16、TC-142
+
+**Files likely touched:** `frontend/src/app/(app)/cases/[caseId]/review/page.tsx`, `frontend/src/components/review/item-table.tsx`, `frontend/src/components/review/side-panel.tsx`, `frontend/src/lib/api/items.ts`
+
+**Estimated scope:** M
+
+### Task 25: 項目の手修正と確認済み（API-17, API-18）
+
+**Description:** 値の手修正（外径・肉厚は mm の数字、規則の検証をかけ直して影響する項目を返す）、候補から選ぶ、コメントつきの確認済み、T-13 の記録を作る。確認済みの項目の値を直すと確認済みが外れる。
+
+**Acceptance criteria:**
+- [ ] 寸法表に無い肉厚を直すと警告が OK に変わる。候補を選ぶと値が入り、手修正として残る（TC-053, TC-057）
+- [ ] 確認中以外では直せず、外径・肉厚が数字でなければ E-VALIDATION（TC-056, TC-081）
+- [ ] コメントが空では確認済みにできず、入れると操作者・日時・コメントが残る。確認済みの項目を直すと 3 カラムが null に戻る（TC-058, TC-059, TC-136 の T-10）
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc053 or tc056 or tc057 or tc058 or tc059 or tc081 or tc136"`
+
+**Dependencies:** Task 23
+
+**Design references:** F-10, F-11、R-10-1〜R-10-6、R-11-1〜R-11-3、AC-10-1, AC-10-4, AC-10-5, AC-11-1, AC-11-2、API-17, API-18、T-10, T-11, T-13
+
+**Files likely touched:** `backend/app/api/items.py`, `backend/app/domain/field_edit.py`, `backend/tests/integration/test_field_edit.py`
+
+**Estimated scope:** M
+
+### Task 26: 行の追加と削除（API-19, API-20）
+
+**Description:** 空の品目行を末尾に足す（引用元は「手入力（{操作者}、{日時}）」）と、行を消して No を詰める（T-14 に中身ごと残す）を作る。
+
+**Acceptance criteria:**
+- [ ] 手で足した行の引用元が「手入力（{操作者}、{日時}）」（TC-055）
+- [ ] 値を直す・行を足す・行を消す が、操作者・日時・前後の値つきで残る（TC-054）
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc054 or tc055"`
+
+**Dependencies:** Task 25
+
+**Design references:** F-10、R-10-2, R-10-3、AC-10-2, AC-10-3、API-19, API-20、T-09〜T-14
+
+**Files likely touched:** `backend/app/api/items.py`, `backend/app/db/item_repo.py`, `backend/tests/integration/test_rows.py`
+
+**Estimated scope:** S
+
+### Task 27: S-04 の編集（反映・候補・確認済み・行の追加削除・残り件数）
+
+**Description:** サイドパネルの値の入力と「反映」、候補の選択、コメントつきの確認済み、行の追加・削除、トーストの文言、残り件数（シグネチャ要素）の更新を作る。部品テスト TC-138 を書く。
+
+**Acceptance criteria:**
+- [ ] 直す・選ぶ・確認済みにするたびに、セルの判定と「確定まで残り n 件」が API の応答どおりに変わる
+- [ ] 入力のエラーとトーストの文言が 04 S-04 のとおり
+- [ ] TC-138（残り件数・判定のクラス・確定ボタンの押せる条件）が通る
+
+**Verification:**
+- [ ] Tests pass: `npm --prefix frontend run test -- -t TC-138`
+
+**Dependencies:** Task 24, Task 26
+
+**Design references:** S-04.E-06, E-07, E-11, E-13〜E-15, E-20〜E-22, E-30（モック #S-04）、F-10, F-11、API-17〜API-20、TC-138
+
+**Files likely touched:** `frontend/src/components/review/side-panel.tsx`, `frontend/src/components/review/field-editor.tsx`, `frontend/src/components/review/remain-counter.tsx`, `frontend/tests/review.test.tsx`
+
+**Estimated scope:** M
+
+---
+
+## Phase 5: J-01-6 確定と Excel
+
+### Task 28: 確定と確定解除（API-21, API-22）
+
+**Description:** 未解消 0 で確定し版（v1, v2…）を作って中身を T-15 に凍結する、理由つきで確定を解除する、を作る。案件の状態遷移の表（T-03）に無い遷移をすべて拒む。
+
+**Acceptance criteria:**
+- [ ] 警告が 1 つ残る間・書類を変えて再実行していない間・品目 0 行では確定できない（TC-060, TC-082, TC-083）
+- [ ] 確定で v1・確定日時・確定者が残り、確定済みでは値・書類・案件情報を変えられない（TC-061, TC-062）
+- [ ] 理由が空では解除できず、解除 → 再確定で v2 になり v1 も残る。表に無い遷移は拒まれる（TC-063, TC-064, TC-135）
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc060 or tc061 or tc062 or tc063 or tc064 or tc082 or tc083" && docker compose exec backend uv run pytest tests/unit -k tc135`
+
+**Dependencies:** Task 26
+
+**Design references:** F-12、R-12-1〜R-12-7、AC-12-1〜AC-12-5、API-21, API-22、T-03（状態遷移）, T-14, T-15
+
+**Files likely touched:** `backend/app/api/confirm.py`, `backend/app/domain/case_state.py`, `backend/app/db/version_repo.py`, `backend/tests/integration/test_confirm.py`
+
+**Estimated scope:** M
+
+### Task 29: 確定版 Excel（API-23）
+
+**Description:** 最新の版から 13 列 1 シートの Item List を openpyxl で作って返す。引用元列は R-13-5 の組み立て、ファイル名は `{案件名}_ItemList_v{版番号}.xlsx`。確定済み以外では出力しない。
+
+**Acceptance criteria:**
+- [ ] 1 シート・13 列で検証の判定を含まない。ファイル名が決まりどおり（TC-065, TC-066）
+- [ ] 手で足した行は「手入力」、3 つの書類から読んだ行は重複なく `; ` でつながる（TC-068, TC-069, TC-133）
+- [ ] 未実行・実行中・確認中・失敗ではすべて E-STATE で、ファイルが返らない（TC-067, TC-107）
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc065 or tc066 or tc067 or tc068 or tc069 or tc107" && docker compose exec backend uv run pytest tests/unit -k tc133`
+
+**Dependencies:** Task 28
+
+**Design references:** F-13、R-13-1〜R-13-5、AC-13-1〜AC-13-5、API-23、T-15、N-11
+
+**Files likely touched:** `backend/app/domain/item_list_excel.py`, `backend/app/api/confirm.py`, `backend/tests/unit/test_item_list_excel.py`, `backend/tests/integration/test_excel.py`
+
+**Estimated scope:** S
+
+### Task 30: S-04 の確定・解除・Excel と S-03 の確定の履歴
+
+**Description:** S-04 の確定の確認ダイアログ、確定済みの読み取り専用の表示、確定解除のダイアログ（理由必須）、Excel のダウンロード、S-03 の確定の履歴（版・日時・確定者）と「確定版を見る」を作る。
+
+**Acceptance criteria:**
+- [ ] 残り 0 で確定でき、確定済みでは編集の部品が出ない
+- [ ] 解除の理由が空ではボタンが押せず、文言は 04 のとおり。ダウンロードしたファイル名が決まりどおり
+- [ ] TC-142 の残りの状態（確定済み・確定ダイアログ・解除ダイアログ）がモック #S-04 と一致する
+
+**Verification:**
+- [ ] Tests pass: `npm --prefix frontend run test`
+- [ ] Manual check: TC-142 を撮って並べ、人が見る
+
+**Dependencies:** Task 27, Task 29
+
+**Design references:** S-04.E-08, E-09, E-23〜E-25, E-29（モック #S-04）、S-03.E-20、F-12, F-13、API-21〜API-23、TC-142
+
+**Files likely touched:** `frontend/src/components/review/confirm-dialog.tsx`, `frontend/src/components/review/unconfirm-dialog.tsx`, `frontend/src/components/review/review-header.tsx`, `frontend/src/components/case-detail/version-history.tsx`
+
+**Estimated scope:** M
+
+### Checkpoint D: 確認から確定まで
+- [ ] 実行の結果を S-04 で直し、確定し、Excel を落とせる
+- [ ] 利用者のレビュー
+
+---
+
+## Phase 6: J-01-7 月次集計
+
+### Task 31: 月次集計（API-24 と S-05）
+
+**Description:** 受領月ごとの件数・確定数・平均作業時間・期限遵守率（95% 未満は未達）を返す API-24 と、S-05 を作る。
+
+**Acceptance criteria:**
+- [ ] 同じ月の 4 件（確定 3、期限内 2）で件数・遵守率・平均作業時間が期待どおり。削除した案件は数えない（TC-076, TC-077, TC-134）
+- [ ] 95% 未満の月が文字と色で未達と示される（TC-078）
+- [ ] TC-143 の 4 状態がモック #S-05 と一致する
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc076 or tc077 or tc078" && docker compose exec backend uv run pytest tests/unit -k tc134`
+- [ ] Manual check: TC-143 を撮って並べ、人が見る
+
+**Dependencies:** Task 28, Task 6
+
+**Design references:** F-16、R-16-1〜R-16-5、AC-16-1〜AC-16-3、API-24、S-05（モック #S-05）、ADR-001、TC-143
+
+**Files likely touched:** `backend/app/domain/monthly_stats.py`, `backend/app/api/stats.py`, `backend/tests/integration/test_stats.py`, `frontend/src/app/(app)/reports/monthly/page.tsx`
+
+**Estimated scope:** M
+
+---
+
+## Phase 7: 横断の検証と仕上げ
+
+### Task 32: 共通エラーと非機能の結合テストの総ざらい
+
+**Description:** 全操作を並べて共通エラー（E-UNAUTHORIZED・E-FORBIDDEN・E-VALIDATION・E-NOT-FOUND・E-STALE・E-STATE・E-INTERNAL）が届くことを確かめる表のテストを作り、各タスクで当てていない操作を埋める。10 種類の操作の記録、200 行のちょうどと超え、ネットワークの分離も確かめる。
+
+**Acceptance criteria:**
+- [ ] TC-086〜TC-093 が全操作で通る（07 の各操作のエラーの表と 1 対 1）
+- [ ] 10 種類の操作すべてに操作者と日時が残る（TC-106）。200 行ちょうどは受け付け、201 は拒む（TC-100 の行の部分）
+- [ ] ホストから 8000・5432 に届かず、db のコンテナから外へ出られない（TC-110）
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration`
+- [ ] Manual check: TC-110 の db から外への通信
+
+**Dependencies:** Task 31
+
+**Design references:** 07-api-ipo.md エラーコード一覧・各操作のエラーの表、09 §1「操作のエラーの到達」、N-04, N-10, N-14
+
+**Files likely touched:** `backend/tests/integration/test_common_errors.py`, `backend/tests/integration/test_audit_trail.py`, `backend/tests/integration/test_limits.py`
+
+**Estimated scope:** S
+
+### Task 33: E2E（TC-144）・性能・ブラウザ（TC-098, TC-109）と見た目の一致の通し
+
+**Description:** Playwright で J-01 の端から端まで（LLM はサンプル 5 の結果を返すスタブ）を Chrome と Edge で流す。200 行の案件で S-02 表示・S-04 のセルの反映・引用元の表示が 1 秒以内かを測る。TC-139〜TC-143 を全画面・全状態でもう一度撮る。
+
+**Acceptance criteria:**
+- [ ] TC-144 が Chrome と Edge の両方で全ステップ Pass（TC-109）
+- [ ] 200 行の案件で 3 つの操作がそれぞれ 1 秒以内（TC-098）
+- [ ] TC-139〜TC-143 の全状態がモックと一致する（人が見る）
+
+**Verification:**
+- [ ] Manual check: `npm --prefix frontend run e2e` の結果と、見た目の一致の確認を記録する
+
+**Dependencies:** Task 32
+
+**Design references:** TC-098, TC-109, TC-139〜TC-144、N-02, N-13、J-01-2〜J-01-6
+
+**Files likely touched:** `frontend/e2e/j01.spec.ts`, `frontend/e2e/performance.spec.ts`, `frontend/e2e/visual.spec.ts`, `frontend/playwright.config.ts`, `backend/app/agent/stub_scenarios.py`
+
+**Estimated scope:** M
+
+### Task 34: 版の記録と疎通確認・提出の準備
+
+**Description:** ロックファイルの版を 01-request.md §6 の「選定した版」の行に書き、08 §8 の疎通確認 5 項目を流す。README.md に起動の手順（08 §5）と SPEC.md・設計書への案内を書く。
+
+**Acceptance criteria:**
+- [ ] 01-request.md §6 の「選定した版」がロックファイルと一致する
+- [ ] 08 §8 の 5 項目がすべて期待どおり（#5 は実 API。利用者が流す）
+- [ ] README.md の手順だけで、新しい環境で起動できる
+
+**Verification:**
+- [ ] Manual check: 08 §8 の 5 項目の結果を記録する
+
+**Dependencies:** Task 33
+
+**Design references:** 01-request.md §6、08-infrastructure.md §5・§8、ENV-01
+
+**Files likely touched:** `docs/design/01-request.md`, `README.md`
+
+**Estimated scope:** S
+
+### Checkpoint E: 完了
+- [ ] TC-001〜TC-144 がすべて Pass（手で流すものは結果を記録）
+- [ ] every-commit の検査がすべて通る
+- [ ] 利用者のレビュー
