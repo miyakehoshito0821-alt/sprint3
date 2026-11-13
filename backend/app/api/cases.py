@@ -52,8 +52,26 @@ class CaseUpdateInput(CaseInput):
     version: int
 
 
+def build_summary(
+    case: Case, *, no_items: bool, latest_version_no: int | None, now: datetime
+) -> CaseSummary:
+    confirmed_on = to_jst_date(case.first_confirmed_at) if case.first_confirmed_at else None
+    return CaseSummary(
+        id=case.id,
+        name=case.name,
+        received_date=case.received_date,
+        due_date=case.due_date,
+        status=case.status,
+        no_items=no_items,
+        latest_version_no=latest_version_no,
+        elapsed_minutes=elapsed_minutes(case.created_at, case.first_confirmed_at, now),
+        deadline_badge=deadline_badge(case.due_date, confirmed_on, today_jst(now)),
+        version=case.version,
+    )
+
+
 def summarize(db: Session, case: Case, now: datetime | None = None) -> CaseSummary:
-    moment = now or datetime.now(UTC)
+    """1 件の CaseSummary（API-05, API-08 など）。"""
     no_items = False
     if case.status == "確認中" and case.current_run_id is not None:
         lines = db.scalar(
@@ -65,18 +83,11 @@ def summarize(db: Session, case: Case, now: datetime | None = None) -> CaseSumma
         latest_version_no = db.scalar(
             select(func.max(CaseVersion.version_no)).where(CaseVersion.case_id == case.id)
         )
-    confirmed_on = to_jst_date(case.first_confirmed_at) if case.first_confirmed_at else None
-    return CaseSummary(
-        id=case.id,
-        name=case.name,
-        received_date=case.received_date,
-        due_date=case.due_date,
-        status=case.status,
+    return build_summary(
+        case,
         no_items=no_items,
         latest_version_no=latest_version_no,
-        elapsed_minutes=elapsed_minutes(case.created_at, case.first_confirmed_at, moment),
-        deadline_badge=deadline_badge(case.due_date, confirmed_on, today_jst(moment)),
-        version=case.version,
+        now=now or datetime.now(UTC),
     )
 
 
@@ -131,6 +142,50 @@ def load_case_for_update(db: Session, case_id: uuid.UUID, version: int) -> Case:
     if case.version != version:
         raise ApiError("E-STALE")
     return case
+
+
+class CaseListOut(BaseModel):
+    cases: list[CaseSummary]
+    has_running: bool
+
+
+@router.get("", response_model=CaseListOut)
+def list_cases(user: AuthUser, db: Db) -> CaseListOut:
+    """API-04。全件を回答期限の昇順で返す（R-04-1）。件数・版は 2 回の集計でまとめて読む。"""
+    cases = db.scalars(select(Case).order_by(Case.due_date, Case.created_at)).all()
+    run_ids = [c.current_run_id for c in cases if c.status == "確認中" and c.current_run_id]
+    line_counts: dict[str, int] = {}
+    if run_ids:
+        line_rows = db.execute(
+            select(ItemLine.run_id, func.count())
+            .where(ItemLine.run_id.in_(run_ids))
+            .group_by(ItemLine.run_id)
+        ).all()
+        line_counts = {run_id: count for run_id, count in line_rows}
+    confirmed_ids = [c.id for c in cases if c.status == "確定済み"]
+    latest: dict[uuid.UUID, int] = {}
+    if confirmed_ids:
+        version_rows = db.execute(
+            select(CaseVersion.case_id, func.max(CaseVersion.version_no))
+            .where(CaseVersion.case_id.in_(confirmed_ids))
+            .group_by(CaseVersion.case_id)
+        ).all()
+        latest = {case_id: version_no for case_id, version_no in version_rows}
+    now = datetime.now(UTC)
+    summaries = [
+        build_summary(
+            case,
+            no_items=(
+                case.status == "確認中"
+                and case.current_run_id is not None
+                and line_counts.get(case.current_run_id, 0) == 0
+            ),
+            latest_version_no=latest.get(case.id),
+            now=now,
+        )
+        for case in cases
+    ]
+    return CaseListOut(cases=summaries, has_running=any(c.status == "実行中" for c in cases))
 
 
 @router.post("", status_code=201, response_model=CaseOut)

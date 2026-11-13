@@ -169,11 +169,11 @@
 **Description:** API-04（全件、期限の近い順、CaseSummary）と、期限内・期限超過（R-04-7）と経過時間（R-04-6）の計算を作る。
 
 **Acceptance criteria:**
-- [ ] 期限の近い順に並ぶ（TC-016）。状態の絞り込みと案件名の検索に要る項目が返る（TC-017, TC-018 は画面の側。ここでは返る値を確かめる）
-- [ ] 期限内・期限超過と経過時間が R-04-6・R-04-7 のとおり（TC-019, TC-020, TC-124, TC-125）
+- [x] 期限の近い順に並ぶ（TC-016）。状態の絞り込みと案件名の検索に要る項目が返る（TC-017, TC-018 は画面の側。ここでは返る値を確かめる）
+- [x] 期限内・期限超過と経過時間が R-04-6・R-04-7 のとおり（TC-019, TC-020, TC-124, TC-125）
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/unit -k "tc124 or tc125" && docker compose exec backend uv run pytest tests/integration -k "tc016 or tc019 or tc020"`
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/unit -k "tc124 or tc125" && docker compose exec backend uv run pytest tests/integration -k "tc016 or tc019 or tc020"`
 
 **Dependencies:** Task 7
 
