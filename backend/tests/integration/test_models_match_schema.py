@@ -32,7 +32,9 @@ def test_migration_can_be_rolled_back_and_applied_again() -> None:
     upgrade_to_head(url)
     downgrade_one(url)
     scratch = create_engine(url)
-    assert inspect(scratch).get_table_names() == ["alembic_version"]
+    tables = inspect(scratch).get_table_names()
+    assert "documents" in tables
+    assert "is_scanned" not in {c["name"] for c in inspect(scratch).get_columns("documents")}
     scratch.dispose()
     upgrade_to_head(url)
 

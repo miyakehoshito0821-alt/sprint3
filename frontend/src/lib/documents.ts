@@ -18,3 +18,21 @@ export function checkFiles(files: File[], alreadyUploaded: number): string | nul
   }
   return null;
 }
+
+/** 受け付ける書類と、受け付けない理由（最初の 1 つ）に分ける（S-03「受け付けた書類だけ E-08 に並ぶ」）。 */
+export function partitionFiles(
+  files: File[],
+  alreadyUploaded: number,
+): { accepted: File[]; error: string | null } {
+  const accepted: File[] = [];
+  let error: string | null = null;
+  for (const file of files) {
+    const problem = checkFiles([file], 0);
+    if (problem) error ??= problem;
+    else accepted.push(file);
+  }
+  if (alreadyUploaded + accepted.length > MAX_FILES) {
+    return { accepted: [], error: "1 案件の上限（20 ファイル）を超えています" };
+  }
+  return { accepted, error };
+}

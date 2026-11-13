@@ -379,7 +379,7 @@ POST /api/v1/cases
 | フィールド | 型 | 意味 | 元 (T-) |
 |-----------|-----|------|---------|
 | case | CaseSummary ＋ `needs_rerun: boolean` | 案件 | T-03 |
-| documents | `[{id, file_name, kind, parent_document_id, size_bytes, page_count, read_status: "未読込" \| "読込中" \| "読込済" \| "スキップ" \| "読込失敗", skip_reason}]` | 書類（S-03.E-08, E-23） | T-04, T-08 |
+| documents | `[{id, file_name, kind, parent_document_id, size_bytes, page_count, is_scanned, read_status: "未読込" \| "読込中" \| "読込済" \| "スキップ" \| "読込失敗", skip_reason}]` | 書類（S-03.E-08, E-23） | T-04, T-08 |
 | current_run | `{id, status, phase, docs_done, docs_total, line_count, warn_count, check_count, auto_fixed_count, refine_rounds, failure_code, failure_detail, started_at, finished_at}` \| null | 表示する実行 = その案件の最新の実行（S-03.E-13〜E-17）。名前は current_run だが、採用中の実行（T-03.current_run_id）とは限らない | T-07 |
 | runs | `[{id, status, phase, started_at, finished_at, failure_code, failure_detail}]` | 実行の履歴（S-03.E-21） | T-07 |
 | versions | `[{version_no, confirmed_at, confirmed_by_name, unconfirmed_at, unconfirmed_by_name, unconfirm_reason}]` | 確定の履歴（S-03.E-20） | T-15, T-01 |
@@ -489,7 +489,7 @@ POST /api/v1/cases
 3. status が未実行・確認中・失敗でなければ拒む（E-STATE「実行中・確定済みの案件の書類は変更できません」。R-03-7）
 4. ファイルごとに拡張子と中身の形式を確かめる（違う → E-UNSUPPORTED-FILE。R-03-1, R-03-2）、サイズを確かめる（超える → E-FILE-TOO-LARGE。R-03-3）。1 つでも違えば、どれも保存しない
 5. 利用者が上げた書類（parent_document_id が null）の数 + 今回の数が 20 を超えれば拒む（E-TOO-MANY-FILES。R-03-4）
-6. ファイルを原本の置き場所に保存し、sha256 を計算し、PDF ならページ数を数える
+6. ファイルを原本の置き場所に保存し、sha256 を計算し、PDF ならページ数を数え、どのページにも文字が無ければスキャンとする（is_scanned。ADR-007）
 7. T-04 に書く（uploaded_by は操作者）
 8. status が確認中か失敗なら、T-03.needs_rerun を true にする（R-03-6）
 9. T-03.version を 1 増やし、T-14 に document_added を書く（after_data: ファイル名・形式・サイズ）

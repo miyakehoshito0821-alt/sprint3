@@ -179,6 +179,7 @@ stateDiagram-v2
 | sha256 | text | NO | — | CHECK (64 文字の 16 進) | 中身のハッシュ（原本が変わっていないことの確認に使う） | 利用者の指定（段 6 ラウンド 1） |
 | storage_path | text | NO | — | UNIQUE | 原本の保存先（置き場所の根は L4 インフラで決める）。原本は書き換えない | GR-03 |
 | page_count | integer | YES | null | CHECK (page_count > 0) | PDF のページ数。PDF 以外は null | TOOL-01 |
+| is_scanned | boolean | NO | false | | スキャンした PDF か。書類の追加のときに、PDF のどのページにも文字が無ければ true。PDF 以外と、開けない PDF は false（S-03.E-08 の「（スキャン）」） | S-03.E-08, ADR-007 |
 | uploaded_by | uuid | YES | null | FK → T-01.id | 上げた利用者。添付は null | N-10 |
 | created_at | timestamptz | NO | now() | | 登録日時 | 方針 |
 

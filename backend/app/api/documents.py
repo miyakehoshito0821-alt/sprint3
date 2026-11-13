@@ -17,7 +17,13 @@ from app.api.errors import ApiError
 from app.config import resolve_from_root
 from app.db.history import record_case_history
 from app.db.models import Case, Document, Run, RunDocument
-from app.domain.documents import MAX_FILE_BYTES, MAX_FILES_PER_CASE, kind_of, pdf_page_count
+from app.domain.documents import (
+    MAX_FILE_BYTES,
+    MAX_FILES_PER_CASE,
+    kind_of,
+    pdf_is_scanned,
+    pdf_page_count,
+)
 from app.storage.documents import delete_document, document_path, save_document
 
 router = APIRouter(prefix="/api/v1/cases/{case_id}/documents")
@@ -33,6 +39,7 @@ class DocumentView(BaseModel):
     parent_document_id: uuid.UUID | None
     size_bytes: int
     page_count: int | None
+    is_scanned: bool
     read_status: str
     skip_reason: str | None
 
@@ -79,6 +86,7 @@ def document_views(db: Session, case_id: uuid.UUID) -> list[DocumentView]:
                 parent_document_id=document.parent_document_id,
                 size_bytes=document.size_bytes,
                 page_count=document.page_count,
+                is_scanned=document.is_scanned,
                 read_status=state.status if state else "未読込",
                 skip_reason=state.skip_reason if state else None,
             )
@@ -161,6 +169,7 @@ async def add_documents(
                 sha256=hashlib.sha256(content).hexdigest(),
                 storage_path=str(path),
                 page_count=pdf_page_count(content) if kind == "pdf" else None,
+                is_scanned=pdf_is_scanned(content) if kind == "pdf" else False,
                 uploaded_by=user.id,
                 created_at=datetime.now(UTC),
             )

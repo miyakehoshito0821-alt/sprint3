@@ -25,6 +25,7 @@ export type DocumentView = {
   parent_document_id: string | null;
   size_bytes: number;
   page_count: number | null;
+  is_scanned: boolean;
   read_status: "未読込" | "読込中" | "読込済" | "スキップ" | "読込失敗";
   skip_reason: string | null;
 };

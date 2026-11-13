@@ -28,3 +28,23 @@ export function dueDateOf(receivedDate: string): string {
 export function todayIso(): string {
   return toIso(new Date());
 }
+
+const DATE_TIME = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Asia/Tokyo",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/** 日時は日本時間の「YYYY-MM-DD HH:mm」（06-data-model.md 冒頭の時刻）。 */
+export function formatDateTime(iso: string): string {
+  return DATE_TIME.format(new Date(iso));
+}
+
+/** 書類のサイズ（S-03.E-08）。1 MB 未満は KB の整数、それ以上は MB の小数 1 桁。 */
+export function formatSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}

@@ -4,7 +4,7 @@ import io
 import re
 import zipfile
 
-from app.pdf import page_count
+from app.pdf import is_scanned, page_count
 
 MAX_FILE_BYTES = 20 * 1024 * 1024  # R-03-3
 MAX_FILES_PER_CASE = 20  # R-03-4
@@ -50,3 +50,8 @@ def _looks_like_mail(content: bytes) -> bool:
 def pdf_page_count(content: bytes) -> int | None:
     """開けない PDF は None（受け付けはする。実行のときに FILE_UNREADABLE になる。EVAL-07）。"""
     return page_count(content)
+
+
+def pdf_is_scanned(content: bytes) -> bool:
+    """どのページにも文字が無い PDF（ADR-007）。"""
+    return is_scanned(content)

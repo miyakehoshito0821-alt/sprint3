@@ -229,13 +229,13 @@
 **Description:** API-06 の backend（案件・書類・読込状態・実行と確定の履歴。この時点で実行と確定は空）と、S-03 の案件情報の変更と書類の欄（ドロップ・ファイルを選ぶ・外す・書類の変更の通知）を作る。実行の欄は Task 22。
 
 **Acceptance criteria:**
-- [ ] S-03 で案件名・受領日を変えて保存でき、期限が変わる（TC-009 の画面の経路）
-- [ ] 書類を足す・外すと表が変わり、エラーは S-03.E-10 に文言どおり出る（TC-011〜TC-013 の画面の経路）
-- [ ] TC-141 のうち 未実行・読込中・書類が変更された の状態がモック #S-03 と一致する
+- [x] S-03 で案件名・受領日を変えて保存でき、期限が変わる（TC-009 の画面の経路）
+- [x] 書類を足す・外すと表が変わり、エラーは S-03.E-10 に文言どおり出る（TC-011〜TC-013 の画面の経路）
+- [x] TC-141 のうち 未実行・読込中・書類が変更された の状態がモック #S-03 と一致する
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k api06`
-- [ ] Manual check: TC-141 の該当状態を撮って並べ、人が見る
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/integration -k api06`
+- [x] Manual check: TC-141 の該当状態を撮って並べ、人が見る — 2026-11-13 実施: 未実行・書類が変更された を 1280 で比べて一致（読込中は部品テスト）
 
 **Dependencies:** Task 9, Task 10
 
@@ -244,6 +244,8 @@
 **Files likely touched:** `backend/app/api/cases.py`, `frontend/src/app/(app)/cases/[caseId]/page.tsx`, `frontend/src/components/case-detail/case-info.tsx`, `frontend/src/components/case-detail/documents-panel.tsx`
 
 **Estimated scope:** M
+
+（実施メモ: 設計の食い違い（スキャンの判定の材料が無い）を利用者の判断で直した。ADR-007、T-04.is_scanned、マイグレーション 0002。Task 14 の規格表のマイグレーションは 0003 になる。実行カードと 2 つの履歴は API-06 の内容の表示まで作った。実行・中止・進捗は Task 22）
 
 ### Task 12: 案件の削除（API-07、S-02・S-03 の削除）
 
@@ -309,7 +311,7 @@
 
 **Design references:** 06-data-model.md §5（T-06, T-16）、T-05, T-06, T-16、R-06-1 (b)(c)、R-06-2
 
-**Files likely touched:** `backend/app/db/seed/standard_dimensions.csv`, `backend/app/db/seed/standard_grades.csv`, `backend/alembic/versions/0002_standards.py`, `backend/tests/integration/test_standards_seed.py`
+**Files likely touched:** `backend/app/db/seed/standard_dimensions.csv`, `backend/app/db/seed/standard_grades.csv`, `backend/alembic/versions/0003_standards.py`, `backend/tests/integration/test_standards_seed.py`
 
 **Estimated scope:** S
 

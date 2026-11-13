@@ -17,3 +17,21 @@ export const S01 = {
   internal: "ログインできませんでした。もう一度お試しください",
   expired: COMMON.unauthorized,
 } as const;
+
+// S-03.E-16 失敗の理由（04-screens.md S-03「失敗の理由」）
+export const FAILURE_REASONS = {
+  LLM_API_ERROR:
+    "エージェントの処理でエラーが起きました（LLM API の応答エラー）。時間をおいて再実行してください",
+  FILE_UNREADABLE: "ファイルを開けません（{file} が壊れている可能性があります）",
+  ROW_LIMIT: "対象行数が上限（200 行）を超えています",
+  CANCELLED: "利用者が中止",
+  TIMEOUT: "上限到達（実行時間 10 分）",
+  TOOL_CALL_LIMIT: "上限到達（ツール呼び出し 300 回）",
+  TOKEN_LIMIT: "上限到達（トークン 200 万）",
+  BUDGET_LIMIT: "上限到達（費用 $20）",
+  INTERRUPTED: "サーバーの再起動で中断しました。もう一度実行してください",
+} as const;
+
+export function failureReason(code: keyof typeof FAILURE_REASONS, detail: string | null): string {
+  return FAILURE_REASONS[code].replace("{file}", detail ?? "");
+}

@@ -12,7 +12,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from sqlalchemy import Engine, create_engine
 
-from app.api import auth, cases, documents
+from app.api import auth, case_detail, cases, documents
 from app.api.errors import install_error_handlers
 from app.api.middleware import make_guard
 from app.config import ENV_EXAMPLE_PATH, MissingSettingsError, load_settings
@@ -38,6 +38,7 @@ def create_app(
     app.include_router(auth.router)
     app.include_router(cases.router)
     app.include_router(documents.router)
+    app.include_router(case_detail.router)
     return app
 
 

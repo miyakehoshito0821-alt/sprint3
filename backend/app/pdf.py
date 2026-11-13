@@ -17,3 +17,26 @@ def page_count(content: bytes) -> int | None:
     finally:
         document.close()
     return count or None
+
+
+def is_scanned(content: bytes) -> bool:
+    """どのページにも文字が無ければスキャンとみなす（ADR-007）。開けない PDF は False。"""
+    try:
+        document = pdfium.PdfDocument(content)
+    except pdfium.PdfiumError:
+        return False
+    try:
+        if len(document) == 0:
+            return False
+        for index in range(len(document)):
+            page = document[index]
+            textpage = page.get_textpage()
+            try:
+                if textpage.get_text_range().strip():
+                    return False
+            finally:
+                textpage.close()
+                page.close()
+        return True
+    finally:
+        document.close()

@@ -48,7 +48,7 @@ def test_tc011_each_supported_kind_is_accepted_and_stored(
         case,
         [
             ("品目.xlsx", xlsx_bytes()),
-            ("仕様書.pdf", pdf_bytes(3)),
+            ("仕様書.pdf", pdf_bytes(3, text="OD 168.3 WT 7.11")),
             ("スキャン.pdf", pdf_bytes(1)),
             ("引合.eml", eml_bytes()),
         ],
@@ -59,6 +59,9 @@ def test_tc011_each_supported_kind_is_accepted_and_stored(
     assert documents["品目.xlsx"]["kind"] == "xlsx"
     assert documents["仕様書.pdf"]["kind"] == "pdf"
     assert documents["仕様書.pdf"]["page_count"] == 3
+    assert documents["仕様書.pdf"]["is_scanned"] is False
+    assert documents["スキャン.pdf"]["is_scanned"] is True
+    assert documents["品目.xlsx"]["is_scanned"] is False
     assert documents["引合.eml"]["kind"] == "eml"
     assert documents["品目.xlsx"]["page_count"] is None
     assert all(d["read_status"] == "未読込" for d in body["documents"])

@@ -12,13 +12,21 @@ def xlsx_bytes() -> bytes:
     return buffer.getvalue()
 
 
-def pdf_bytes(pages: int = 1) -> bytes:
-    """最小の PDF（ページ数を指定できる）。xref の位置は組み立てながら数える。"""
+def pdf_bytes(pages: int = 1, text: str | None = None) -> bytes:
+    """最小の PDF。text を渡すと各ページに文字を置く（無ければ文字の無いスキャン風の PDF）。"""
     objects: list[bytes] = [b"<< /Type /Catalog /Pages 2 0 R >>"]
-    kids = " ".join(f"{3 + i} 0 R" for i in range(pages))
+    kids = " ".join(f"{3 + i * 2} 0 R" for i in range(pages))
     objects.append(f"<< /Type /Pages /Kids [{kids}] /Count {pages} >>".encode())
-    for _ in range(pages):
-        objects.append(b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>")
+    font = 3 + pages * 2
+    for i in range(pages):
+        resources = f"/Resources << /Font << /F1 {font} 0 R >> >>" if text else ""
+        objects.append(
+            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents {4 + i * 2} 0 R"
+            f" {resources} >>".encode()
+        )
+        stream = f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET".encode() if text else b""
+        objects.append(f"<< /Length {len(stream)} >>\nstream\n".encode() + stream + b"\nendstream")
+    objects.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
     out = io.BytesIO()
     out.write(b"%PDF-1.4\n")
     offsets = []

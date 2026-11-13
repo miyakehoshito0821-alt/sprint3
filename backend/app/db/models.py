@@ -71,6 +71,7 @@ class Document(Base):  # T-04
     sha256: Mapped[str]
     storage_path: Mapped[str]
     page_count: Mapped[int | None]
+    is_scanned: Mapped[bool] = mapped_column(server_default="false")
     uploaded_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = created()
 
