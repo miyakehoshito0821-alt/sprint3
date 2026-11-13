@@ -18,7 +18,7 @@
 - [x] Task 1: backend と db のコンテナ、検査コマンドの土台
 - [x] Task 2: frontend のコンテナ、`/api/*` の中継、デザイントークン
 - [x] Task 3: スキーマ T-01〜T-16 と初期データ（利用者 3 名・4 規格）
-- [ ] Task 4: Claude Agent SDK への最初の疎通（スタブの境目とトレースのフック）
+- [x] Task 4: Claude Agent SDK への最初の疎通（スタブの境目とトレースのフック）
 
 ### Checkpoint A: 土台
 - [ ] `docker compose up --build` で 3 コンテナが起動し、08 §8 の #1（ページが出る）と #4（8000・5432 に届かない）が期待どおり

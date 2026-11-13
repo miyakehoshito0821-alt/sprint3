@@ -77,12 +77,12 @@
 **Description:** `app/agent/` に、SDK を呼ぶ唯一の入口（クライアントの組み立て。組み込みツールは使わない設定、独自ツール 1 つの登録、`CLAUDE_MODEL`）と、ツール呼び出しを `TRACE_DIR/{run_id}.jsonl` に書くフックを作る。テストではこの入口をスタブに差し替える。実 API に 1 回だけ届くことを確かめるコマンドを用意する。SDK の設定は公式ドキュメントで確かめ、URL をコミットメッセージに残す。
 
 **Acceptance criteria:**
-- [ ] スタブに差し替えたテストで、ダミーのツールが 1 回呼ばれ、トレースに名前・引数・戻り値の行が書かれる
-- [ ] Claude API に届かないとき（鍵が無い・ネットワーク）、例外ではなく「LLM API のエラー」として扱える形で返る
-- [ ] 組み込みツールが 1 つも使えない設定になっている（GR-01）
+- [x] スタブに差し替えたテストで、ダミーのツールが 1 回呼ばれ、トレースに名前・引数・戻り値の行が書かれる
+- [x] Claude API に届かないとき（鍵が無い・ネットワーク）、例外ではなく「LLM API のエラー」として扱える形で返る
+- [x] 組み込みツールが 1 つも使えない設定になっている（GR-01）
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/unit -k agent_client`
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/unit -k agent_client`
 - [ ] Manual check（利用者が流す。費用は 1 回分）: `docker compose exec backend uv run python -m app.agent.smoke` が実 API から応答を得て、トレースが 1 つできる
 
 **Dependencies:** Task 1

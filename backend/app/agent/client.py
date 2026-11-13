@@ -1,0 +1,186 @@
+"""Claude Agent SDK を呼ぶ唯一の入口（01-request.md §6、03-agent.md GR-01・GR-04）。
+
+- 組み込みツールは 1 つも使わせない（tools=[]）。名前の分かるものは禁止の一覧にも入れる
+- 設定ファイル（user / project / local）は読み込ませない（setting_sources=[]）
+- 使えるのは、このプロダクトの独自ツール（SDK の MCP サーバー `salt`）だけ
+- ツール呼び出しはフックでトレースに書く
+- テストでは runner をスタブ（app/agent/stub.py）に差し替える
+
+確かめた文書: https://code.claude.com/docs/en/agent-sdk/python と、
+claude_agent_sdk/types.py の ClaudeAgentOptions（tools=[] で組み込みツールをすべて外す）
+"""
+
+from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass
+from typing import Any
+
+from claude_agent_sdk import (
+    AssistantMessage,
+    ClaudeAgentOptions,
+    ClaudeSDKError,
+    HookContext,
+    HookInput,
+    HookJSONOutput,
+    HookMatcher,
+    Message,
+    ResultMessage,
+    SdkMcpTool,
+    TextBlock,
+    ThinkingBlock,
+    create_sdk_mcp_server,
+    query,
+)
+from claude_agent_sdk.types import HookEvent
+
+from app.agent.trace import TraceWriter
+
+SERVER_NAME = "salt"
+
+# Claude Code の組み込みツール。tools=[] で外れるが、GR-01 に従い禁止の一覧にも入れる
+BUILTIN_TOOLS = [
+    "Agent",
+    "Bash",
+    "BashOutput",
+    "Edit",
+    "ExitPlanMode",
+    "Glob",
+    "Grep",
+    "KillShell",
+    "LS",
+    "MultiEdit",
+    "NotebookEdit",
+    "NotebookRead",
+    "Read",
+    "Skill",
+    "SlashCommand",
+    "Task",
+    "TodoWrite",
+    "WebFetch",
+    "WebSearch",
+    "Write",
+]
+
+Runner = Callable[..., AsyncIterator[Message]]
+Hooks = dict[HookEvent, list[HookMatcher]]
+
+
+@dataclass
+class AgentOutcome:
+    ok: bool
+    failure_code: str | None = None
+    detail: str | None = None
+    tokens_total: int = 0
+    cost_usd: float | None = None
+
+
+def tool_full_name(name: str) -> str:
+    return f"mcp__{SERVER_NAME}__{name}"
+
+
+def build_options(
+    *,
+    model: str,
+    tools: list[SdkMcpTool[Any]],
+    system_prompt: str,
+    hooks: Hooks,
+    max_budget_usd: float | None = None,
+) -> ClaudeAgentOptions:
+    server = create_sdk_mcp_server(name=SERVER_NAME, version="1.0.0", tools=tools)
+    return ClaudeAgentOptions(
+        model=model,
+        system_prompt=system_prompt,
+        tools=[],
+        disallowed_tools=list(BUILTIN_TOOLS),
+        setting_sources=[],
+        mcp_servers={SERVER_NAME: server},
+        allowed_tools=[tool_full_name(t.name) for t in tools],
+        hooks=dict(hooks),
+        max_budget_usd=max_budget_usd,
+    )
+
+
+def trace_hooks(trace: TraceWriter) -> Hooks:
+    async def before(
+        hook_input: HookInput, tool_use_id: str | None, context: HookContext
+    ) -> HookJSONOutput:
+        if hook_input["hook_event_name"] == "PreToolUse":
+            trace.write(
+                "tool_call",
+                tool=hook_input["tool_name"],
+                input=hook_input["tool_input"],
+                tool_use_id=tool_use_id,
+            )
+        return {}
+
+    async def after(
+        hook_input: HookInput, tool_use_id: str | None, context: HookContext
+    ) -> HookJSONOutput:
+        if hook_input["hook_event_name"] == "PostToolUse":
+            trace.write(
+                "tool_result",
+                tool=hook_input["tool_name"],
+                input=hook_input["tool_input"],
+                output=hook_input["tool_response"],
+                tool_use_id=tool_use_id,
+            )
+        return {}
+
+    return {
+        "PreToolUse": [HookMatcher(matcher=None, hooks=[before])],
+        "PostToolUse": [HookMatcher(matcher=None, hooks=[after])],
+    }
+
+
+def _tokens(usage: dict[str, Any] | None) -> int:
+    if not usage:
+        return 0
+    return int(usage.get("input_tokens", 0)) + int(usage.get("output_tokens", 0))
+
+
+async def run_agent(
+    prompt: str,
+    *,
+    tools: list[SdkMcpTool[Any]],
+    system_prompt: str,
+    model: str,
+    trace: TraceWriter,
+    runner: Runner | None = None,
+    max_budget_usd: float | None = None,
+) -> AgentOutcome:
+    options = build_options(
+        model=model,
+        tools=tools,
+        system_prompt=system_prompt,
+        hooks=trace_hooks(trace),
+        max_budget_usd=max_budget_usd,
+    )
+    run = runner or query
+    outcome = AgentOutcome(ok=False, failure_code="LLM_API_ERROR", detail="応答が終わらなかった")
+    try:
+        async for message in run(prompt=prompt, options=options):
+            if isinstance(message, AssistantMessage):
+                for block in message.content:
+                    if isinstance(block, TextBlock):
+                        trace.write("text", text=block.text)
+                    elif isinstance(block, ThinkingBlock):
+                        trace.write("thinking", text=block.thinking)
+            elif isinstance(message, ResultMessage):
+                trace.write(
+                    "result",
+                    subtype=message.subtype,
+                    is_error=message.is_error,
+                    usage=message.usage,
+                    cost_usd=message.total_cost_usd,
+                    api_error_status=message.api_error_status,
+                )
+                outcome = AgentOutcome(
+                    ok=not message.is_error,
+                    failure_code="LLM_API_ERROR" if message.is_error else None,
+                    detail=message.subtype if message.is_error else None,
+                    tokens_total=_tokens(message.usage),
+                    cost_usd=message.total_cost_usd,
+                )
+    except ClaudeSDKError as error:
+        trace.write("error", error=type(error).__name__, message=str(error))
+        return AgentOutcome(ok=False, failure_code="LLM_API_ERROR", detail=type(error).__name__)
+    return outcome
