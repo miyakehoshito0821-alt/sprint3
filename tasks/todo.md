@@ -126,13 +126,13 @@
 **Description:** S-01 と、ログイン後の全画面に出る S-00 を作る。API クライアント（共通エラー形式）、E-UNAUTHORIZED のときに S-01 へ移って S-01.E-06 を出す仕組み、トースト、04 の文言を置く `messages.ts` を作る。
 
 **Acceptance criteria:**
-- [ ] ログインすると S-02（この時点では空のページ）に移り、ヘッダーに操作者名が出る。ログアウトで S-01 に戻る
-- [ ] 空入力・失敗・セッション切れの文言と表示位置が 04-screens.md S-01 のとおり
-- [ ] TC-139 の状態（初期・読込中・エラー・セッション切れ）がモック #S-01 と並べて一致する
+- [x] ログインすると S-02（この時点では空のページ）に移り、ヘッダーに操作者名が出る。ログアウトで S-01 に戻る
+- [x] 空入力・失敗・セッション切れの文言と表示位置が 04-screens.md S-01 のとおり
+- [x] TC-139 の状態（初期・読込中・エラー・セッション切れ）がモック #S-01 と並べて一致する
 
 **Verification:**
-- [ ] Tests pass: `npm --prefix frontend run test`
-- [ ] Manual check: TC-139 を Playwright で撮って並べ、人が見る（1280 / 1920）
+- [x] Tests pass: `npm --prefix frontend run test`
+- [x] Manual check: TC-139 を Playwright で撮って並べ、人が見る（1280 / 1920）— 2026-11-13 実施: 初期・読込中・エラー・セッション切れ・S-00 が一致
 
 **Dependencies:** Task 2, Task 5
 

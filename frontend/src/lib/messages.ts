@@ -1,0 +1,19 @@
+// 04-screens.md の文言（そのまま）。画面に出す日本語はここに集める。
+
+export const COMMON = {
+  unauthorized: "ログインの有効期間（8 時間）が切れました。もう一度ログインしてください",
+  forbidden: "操作を受け付けられませんでした。画面を読み込み直してください",
+  notFound: "対象が見つかりません（削除された可能性があります）",
+  stale: "他の人が先に変更しました。画面を読み込み直してください",
+  runLimit: "同時に実行できるのは 3 案件までです。ほかの案件の実行が終わってから始めてください",
+  internal: "保存できませんでした。もう一度お試しください",
+} as const;
+
+export const S01 = {
+  productName: "引合書整理",
+  department: "T社 鋼管室",
+  loginFailed: "ユーザー名またはパスワードが違います",
+  emptyInput: "ユーザー名とパスワードを入力してください",
+  internal: "ログインできませんでした。もう一度お試しください",
+  expired: COMMON.unauthorized,
+} as const;
