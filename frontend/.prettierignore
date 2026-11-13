@@ -1,0 +1,7 @@
+# 生成物・依存
+.next/
+node_modules/
+next-env.d.ts
+package-lock.json
+# 凍結したモックは整形の対象外（SPEC.md Commands）。frontend/ の外にあるが、念のため明示する
+../docs/design/mocks/screens.html

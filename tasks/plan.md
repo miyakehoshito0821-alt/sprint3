@@ -16,7 +16,7 @@
 
 ### Phase 1: 土台
 - [x] Task 1: backend と db のコンテナ、検査コマンドの土台
-- [ ] Task 2: frontend のコンテナ、`/api/*` の中継、デザイントークン
+- [x] Task 2: frontend のコンテナ、`/api/*` の中継、デザイントークン
 - [ ] Task 3: スキーマ T-01〜T-16 と初期データ（利用者 3 名・4 規格）
 - [ ] Task 4: Claude Agent SDK への最初の疎通（スタブの境目とトレースのフック）
 

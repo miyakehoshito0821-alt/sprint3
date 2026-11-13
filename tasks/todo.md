@@ -34,14 +34,14 @@
 **Description:** Next.js（App Router・TypeScript・Tailwind CSS・shadcn/ui）を `frontend/` に作り、compose に frontend（3000 番だけ公開、`edge` ネットワーク）を足す。`/api/*` を `BACKEND_INTERNAL_URL` に中継するだけのルートを置く。04 §3 のトークンを `globals.css` の `:root` に入れる。ESLint・Prettier・tsc・Vitest・Playwright を入れ、モックを整形の対象外にする。
 
 **Acceptance criteria:**
-- [ ] `http://localhost:3000` でページが出て、`/api/v1/...` が backend に届く（外の宛先を持たない）
-- [ ] `:root` のトークンが 04 §3 とモックの `:root` と同じ値
-- [ ] SPEC.md の frontend の検査（format:check・lint・typecheck・test・build）が通り、`docs/design/mocks/screens.html` は整形・lint の対象外
+- [x] `http://localhost:3000` でページが出て、`/api/v1/...` が backend に届く（外の宛先を持たない）
+- [x] `:root` のトークンが 04 §3 とモックの `:root` と同じ値
+- [x] SPEC.md の frontend の検査（format:check・lint・typecheck・test・build）が通り、`docs/design/mocks/screens.html` は整形・lint の対象外
 
 **Verification:**
-- [ ] Tests pass: `npm --prefix frontend run test`
-- [ ] Build succeeds: `npm --prefix frontend run build`
-- [ ] Manual check: 08 §8 #1 の前段（3000 番でページが出る）
+- [x] Tests pass: `npm --prefix frontend run test`
+- [x] Build succeeds: `npm --prefix frontend run build`
+- [x] Manual check: 08 §8 #1 の前段（3000 番でページが出る）
 
 **Dependencies:** Task 1
 

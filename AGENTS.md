@@ -15,3 +15,13 @@
 **利用者が打つのは `bootcamp-` で始まる入口スキルだけ。** 次の一手として案内するときは、利用者のハーネスでの打ち方で書く。Claude Code と OpenCode は `/bootcamp-design`、Codex は `$bootcamp:bootcamp-design`（スキルの本文は Claude Code の形で書いてあるので、Codex では読み替える）。それ以外のスキルを打つよう案内しない。
 **`tasks/handoff.md` があれば、作業を始める前に知らせる。** 前のセッションや別のツールが途中で止めて残したもの。利用者に `/bootcamp-handoff resume`（Codex は `$bootcamp:bootcamp-handoff resume`）で受け取れると伝え、受け取るまで中身に沿って動かない。
 <!-- /salt2-bootcamp:conventions -->
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
