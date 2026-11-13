@@ -12,7 +12,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from sqlalchemy import Engine, create_engine
 
-from app.api import auth
+from app.api import auth, cases
 from app.api.errors import install_error_handlers
 from app.api.middleware import make_guard
 from app.config import ENV_EXAMPLE_PATH, MissingSettingsError, load_settings
@@ -36,6 +36,7 @@ def create_app(
     install_error_handlers(app)
     app.middleware("http")(make_guard(settings["APP_ORIGIN"]))
     app.include_router(auth.router)
+    app.include_router(cases.router)
     return app
 
 

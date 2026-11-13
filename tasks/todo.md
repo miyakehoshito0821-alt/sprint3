@@ -147,12 +147,12 @@
 **Description:** 回答期限の計算（R-02-5）、案件の登録と変更、T-14 の操作の記録、楽観ロック（T-03.version → E-STALE）と状態による拒否（E-STATE）の共通の仕組みを作る。
 
 **Acceptance criteria:**
-- [ ] 登録で状態「未実行」・作成者・作成日時・回答期限が入り、変更で期限が計算し直される（TC-006, TC-007, TC-009, TC-123）
-- [ ] R-02-1〜R-02-4 に反する入力・重複名は登録されず、各文言が出る（TC-008）
-- [ ] 実行中・確定済みでは変更できず、古い version は E-STALE（TC-010, TC-090 の API-08）
+- [x] 登録で状態「未実行」・作成者・作成日時・回答期限が入り、変更で期限が計算し直される（TC-006, TC-007, TC-009, TC-123）
+- [x] R-02-1〜R-02-4 に反する入力・重複名は登録されず、各文言が出る（TC-008）
+- [x] 実行中・確定済みでは変更できず、古い version は E-STALE（TC-010, TC-090 の API-08）
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/unit -k "tc007 or tc123" && docker compose exec backend uv run pytest tests/integration -k "tc006 or tc008 or tc009 or tc010 or tc090"`
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/unit -k "tc007 or tc123" && docker compose exec backend uv run pytest tests/integration -k "tc006 or tc008 or tc009 or tc010 or tc090"`
 
 **Dependencies:** Task 5
 
@@ -161,6 +161,8 @@
 **Files likely touched:** `backend/app/domain/due_date.py`, `backend/app/api/cases.py`, `backend/app/db/case_repo.py`, `backend/tests/unit/test_due_date.py`, `backend/tests/integration/test_cases_write.py`
 
 **Estimated scope:** M
+
+（実施メモ: API-05 の出力 CaseSummary に要るため、R-04-6・R-04-7 の計算 app/domain/case_metrics.py と TC-124・TC-125 の単体テストもこのタスクで作った）
 
 ### Task 8: 案件一覧（API-04）と期限内・経過時間
 
