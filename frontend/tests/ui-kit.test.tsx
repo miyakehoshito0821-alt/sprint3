@@ -6,10 +6,20 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 const mock = readFileSync(
   resolve(import.meta.dirname, "../../docs/design/mocks/screens.html"),
@@ -96,6 +106,70 @@ describe("shadcn/ui の部品がモックのクラスを写している", () => 
     const { container } = render(<Alert variant={variant}>x</Alert>);
     expect(classesOf(container.firstElementChild)).toEqual(
       expect.arrayContaining(mockTokens(selector)),
+    );
+  });
+
+  it.each([
+    ["secondary", ".badge-secondary"],
+    ["default", ".badge-primary"],
+    ["outline", ".badge-outline"],
+    ["warn", ".badge-warn"],
+    ["check", ".badge-check"],
+  ] as const)("Badge variant=%s は %s", (variant, selector) => {
+    const { container } = render(<Badge variant={variant}>x</Badge>);
+    expect(classesOf(container.firstElementChild)).toEqual(
+      expect.arrayContaining(mockTokens(selector)),
+    );
+  });
+
+  it("Table 一式は .table / .table th / .table td", () => {
+    const { container } = render(
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>h</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow>
+            <TableCell>c</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+    expect(classesOf(container.querySelector("table"))).toEqual(
+      expect.arrayContaining(mockTokens(".table")),
+    );
+    expect(classesOf(container.querySelector("th"))).toEqual(
+      expect.arrayContaining(mockTokens(".table th")),
+    );
+    expect(classesOf(container.querySelector("td"))).toEqual(
+      expect.arrayContaining(mockTokens(".table td")),
+    );
+    expect(classesOf(container.querySelector("tbody tr"))).toEqual(
+      expect.arrayContaining(mockTokens(".table tbody tr:hover").map((c) => `hover:${c}`)),
+    );
+  });
+
+  it("Dialog 一式は .dialog-backdrop / .dialog / .dialog-title / .dialog-desc", () => {
+    render(
+      <Dialog open>
+        <DialogContent>
+          <DialogTitle>t</DialogTitle>
+          <DialogDescription>d</DialogDescription>
+        </DialogContent>
+      </Dialog>,
+    );
+    const q = (slot: string) => document.querySelector(`[data-slot="${slot}"]`);
+    expect(classesOf(q("dialog-overlay"))).toEqual(
+      expect.arrayContaining(mockTokens(".dialog-backdrop")),
+    );
+    expect(classesOf(q("dialog-content"))).toEqual(expect.arrayContaining(mockTokens(".dialog")));
+    expect(classesOf(q("dialog-title"))).toEqual(
+      expect.arrayContaining(mockTokens(".dialog-title")),
+    );
+    expect(classesOf(q("dialog-description"))).toEqual(
+      expect.arrayContaining(mockTokens(".dialog-desc")),
     );
   });
 });
