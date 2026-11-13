@@ -188,12 +188,12 @@
 **Description:** multipart の書類の追加（形式・20MB・20 個の上限、sha256、`DOCUMENT_STORAGE_DIR` への保存）と、書類を外す（添付ごと、ファイルの物理削除）を作る。確認中の案件で書類を変えたら再実行が要る印を立てる。
 
 **Acceptance criteria:**
-- [ ] .xlsx・文字の PDF・スキャン PDF・.eml を上げられ、外せる（TC-011）
-- [ ] .xls・.msg・.docx、20MB 超え、21 個目は各エラーコードと文言で拒む。ちょうど 20MB・20 個は受け付ける（TC-012, TC-013, TC-100 のファイルの部分）
-- [ ] 確認中で書類を変えると再実行が要る状態になり、実行中・確定済みでは変えられない（TC-014, TC-015）
+- [x] .xlsx・文字の PDF・スキャン PDF・.eml を上げられ、外せる（TC-011）
+- [x] .xls・.msg・.docx、20MB 超え、21 個目は各エラーコードと文言で拒む。ちょうど 20MB・20 個は受け付ける（TC-012, TC-013, TC-100 のファイルの部分）
+- [x] 確認中で書類を変えると再実行が要る状態になり、実行中・確定済みでは変えられない（TC-014, TC-015）
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc011 or tc012 or tc013 or tc014 or tc015 or tc100"`
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc011 or tc012 or tc013 or tc014 or tc015 or tc100"`
 
 **Dependencies:** Task 7
 

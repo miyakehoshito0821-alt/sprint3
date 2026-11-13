@@ -9,6 +9,8 @@ dependencies = [
     "claude-agent-sdk>=0.2.181",
     "fastapi>=0.162.5",
     "psycopg[binary]>=3.3.9",
+    "pypdfium2>=5.15.2",
+    "python-multipart>=0.0.33",
     "sqlalchemy>=2.1.8",
     "tzdata>=2026.6",
     "uvicorn>=0.54.0",
@@ -39,6 +41,16 @@ known-third-party = ["alembic"]
 [tool.mypy]
 strict = true
 packages = ["app"]
+
+[[tool.mypy.overrides]]
+# pypdfium2 は型の印（py.typed）を持たないので、中身を読んで型を推論させる
+module = ["pypdfium2", "pypdfium2.*"]
+follow_untyped_imports = true
+
+[[tool.mypy.overrides]]
+# pypdfium2 を呼ぶのは app/pdf.py だけ。型の付いた関数で包んで外に出す
+module = ["app.pdf"]
+disallow_untyped_calls = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

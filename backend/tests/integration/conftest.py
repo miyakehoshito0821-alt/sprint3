@@ -7,6 +7,7 @@ Docker Compose の db にテスト専用のデータベース test_salt_pipe を
 
 import os
 from collections.abc import Iterator
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -52,13 +53,18 @@ APP_ORIGIN = "http://localhost:3000"
 
 
 @pytest.fixture
-def client(engine: Engine) -> Iterator[TestClient]:
+def client(engine: Engine, tmp_path: Path) -> Iterator[TestClient]:
     """ブラウザと同じく Origin を付けて呼ぶ。Cookie はクライアントが持つ。"""
     from fastapi.testclient import TestClient
 
     from app.main import create_app
 
-    env = {**os.environ, "APP_ORIGIN": APP_ORIGIN}
+    env = {
+        **os.environ,
+        "APP_ORIGIN": APP_ORIGIN,
+        "DOCUMENT_STORAGE_DIR": str(tmp_path / "documents"),
+        "TRACE_DIR": str(tmp_path / "traces"),
+    }
     app = create_app(env=env, engine=engine)
     with TestClient(app, base_url=APP_ORIGIN, headers={"Origin": APP_ORIGIN}) as test_client:
         yield test_client
