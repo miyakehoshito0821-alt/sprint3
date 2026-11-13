@@ -83,7 +83,7 @@
 
 **Verification:**
 - [x] Tests pass: `docker compose exec backend uv run pytest tests/unit -k agent_client`
-- [ ] Manual check（利用者が流す。費用は 1 回分）: `docker compose exec backend uv run python -m app.agent.smoke` が実 API から応答を得て、トレースが 1 つできる
+- [x] Manual check（利用者が流す。費用は 1 回分。2026-11-13 利用者が実施: ok true, tool_called true）: `docker compose exec backend uv run python -m app.agent.smoke` が実 API から応答を得て、トレースが 1 つできる
 
 **Dependencies:** Task 1
 
@@ -94,8 +94,8 @@
 **Estimated scope:** S
 
 ### Checkpoint A: 土台
-- [ ] 3 コンテナが起動し、every-commit の検査がすべて通る
-- [ ] 利用者が Task 4 の実 API の疎通を確かめた
+- [x] 3 コンテナが起動し、every-commit の検査がすべて通る
+- [x] 利用者が Task 4 の実 API の疎通を確かめた
 
 ---
 
@@ -106,12 +106,12 @@
 **Description:** API-01〜03 と、全操作に効く共通の仕組みを作る: セッション Cookie（T-02 にトークンのハッシュ、8 時間）、ログイン必須、GET 以外の Origin の確認、本文の Content-Type の制限、共通エラー形式、request_id つきの JSON ログ。
 
 **Acceptance criteria:**
-- [ ] 3 名がそれぞれ入れ、誤ったパスワードでは R-01-3 の文言の E-LOGIN-FAILED（TC-001, TC-002, TC-005）
-- [ ] 8 時間を過ぎた・ログインしていない操作は E-UNAUTHORIZED、Origin 違いは E-FORBIDDEN（TC-003, TC-004, TC-086, TC-087, TC-103）
-- [ ] ログアウトでセッションが消え、2 回目も 204（TC-094）
+- [x] 3 名がそれぞれ入れ、誤ったパスワードでは R-01-3 の文言の E-LOGIN-FAILED（TC-001, TC-002, TC-005）
+- [x] 8 時間を過ぎた・ログインしていない操作は E-UNAUTHORIZED、Origin 違いは E-FORBIDDEN（TC-003, TC-004, TC-086, TC-087, TC-103）
+- [x] ログアウトでセッションが消え、2 回目も 204（TC-094）
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc001 or tc002 or tc003 or tc004 or tc086 or tc087 or tc094 or tc103" && docker compose exec backend uv run pytest tests/unit -k tc005`
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc001 or tc002 or tc003 or tc004 or tc086 or tc087 or tc094 or tc103" && docker compose exec backend uv run pytest tests/unit -k tc005`
 
 **Dependencies:** Task 3
 

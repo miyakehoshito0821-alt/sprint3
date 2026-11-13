@@ -5,34 +5,38 @@
 （JOB-02 は Task 19 で足す）
 """
 
-import json
 import os
-import sys
 from collections.abc import Mapping
 from pathlib import Path
 
 from fastapi import FastAPI
+from sqlalchemy import Engine, create_engine
 
+from app.api import auth
+from app.api.errors import install_error_handlers
+from app.api.middleware import make_guard
 from app.config import ENV_EXAMPLE_PATH, MissingSettingsError, load_settings
 from app.db.migrate import upgrade_to_head
-
-
-def log(level: str, message: str, **fields: object) -> None:
-    """1 行 1 件の JSON を標準出力へ（08 §7）。"""
-    print(json.dumps({"level": level, "message": message, **fields}, ensure_ascii=False))
-    sys.stdout.flush()
+from app.logging import log
 
 
 def create_app(
     example_path: Path = ENV_EXAMPLE_PATH,
     env: Mapping[str, str] | None = None,
+    engine: Engine | None = None,
 ) -> FastAPI:
     try:
-        load_settings(example_path, env)
+        settings = load_settings(example_path, env)
     except MissingSettingsError as error:
         log("error", "必要な設定が足りないため起動しません", missing=error.missing)
         raise
-    return FastAPI(title="引合書整理エージェント")
+    app = FastAPI(title="引合書整理エージェント")
+    app.state.settings = settings
+    app.state.engine = engine or create_engine(settings["DATABASE_URL"], pool_pre_ping=True)
+    install_error_handlers(app)
+    app.middleware("http")(make_guard(settings["APP_ORIGIN"]))
+    app.include_router(auth.router)
+    return app
 
 
 def app_factory() -> FastAPI:

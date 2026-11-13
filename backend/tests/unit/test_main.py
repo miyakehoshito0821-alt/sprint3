@@ -12,8 +12,12 @@ from app.main import create_app
 
 def test_create_app_starts_when_every_variable_is_set(tmp_path: Path) -> None:
     example = tmp_path / ".env.example"
-    example.write_text("CLAUDE_MODEL=x\n", encoding="utf-8")
-    app = create_app(example_path=example, env={"CLAUDE_MODEL": "claude-sonnet-5-5"})
+    example.write_text("DATABASE_URL=x\nAPP_ORIGIN=y\n", encoding="utf-8")
+    env = {
+        "DATABASE_URL": "postgresql+psycopg://u:p@db:5432/x",
+        "APP_ORIGIN": "http://localhost:3000",
+    }
+    app = create_app(example_path=example, env=env)
     assert isinstance(app, FastAPI)
 
 

@@ -7,12 +7,16 @@ Docker Compose の db にテスト専用のデータベース test_salt_pipe を
 
 import os
 from collections.abc import Iterator
+from typing import TYPE_CHECKING
 
 import pytest
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.engine import URL, make_url
 
 from app.db.migrate import upgrade_to_head
+
+if TYPE_CHECKING:
+    from fastapi.testclient import TestClient
 
 TEST_DATABASE = "test_salt_pipe"
 
@@ -42,3 +46,33 @@ def clean_business_data(engine: Engine) -> Iterator[None]:
     yield
     with engine.begin() as connection:
         connection.execute(text("TRUNCATE sessions, cases CASCADE"))
+
+
+APP_ORIGIN = "http://localhost:3000"
+
+
+@pytest.fixture
+def client(engine: Engine) -> Iterator[TestClient]:
+    """ブラウザと同じく Origin を付けて呼ぶ。Cookie はクライアントが持つ。"""
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    env = {**os.environ, "APP_ORIGIN": APP_ORIGIN}
+    app = create_app(env=env, engine=engine)
+    with TestClient(app, base_url=APP_ORIGIN, headers={"Origin": APP_ORIGIN}) as test_client:
+        yield test_client
+
+
+def seed_user(n: int) -> tuple[str, str]:
+    return os.environ[f"SEED_USER_{n}_LOGIN"], os.environ[f"SEED_USER_{n}_PASSWORD"]
+
+
+def login(client: TestClient, n: int = 1) -> dict[str, object]:
+    login_name, password = seed_user(n)
+    response = client.post(
+        "/api/v1/sessions", json={"login_name": login_name, "password": password}
+    )
+    assert response.status_code == 200, response.text
+    body: dict[str, object] = response.json()
+    return body
