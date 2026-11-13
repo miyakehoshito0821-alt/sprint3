@@ -1,0 +1,29 @@
+"""08-infrastructure.md §5 起動の手順: 設定が足りなければ backend は起動しない。"""
+
+import json
+from pathlib import Path
+
+import pytest
+from fastapi import FastAPI
+
+from app.config import MissingSettingsError
+from app.main import create_app
+
+
+def test_create_app_starts_when_every_variable_is_set(tmp_path: Path) -> None:
+    example = tmp_path / ".env.example"
+    example.write_text("CLAUDE_MODEL=x\n", encoding="utf-8")
+    app = create_app(example_path=example, env={"CLAUDE_MODEL": "claude-sonnet-5-5"})
+    assert isinstance(app, FastAPI)
+
+
+def test_create_app_logs_missing_names_as_one_json_line_and_refuses(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    example = tmp_path / ".env.example"
+    example.write_text("CLAUDE_MODEL=x\nTRACE_DIR=y\n", encoding="utf-8")
+    with pytest.raises(MissingSettingsError):
+        create_app(example_path=example, env={})
+    record = json.loads(capsys.readouterr().out.strip())
+    assert record["level"] == "error"
+    assert record["missing"] == ["CLAUDE_MODEL", "TRACE_DIR"]

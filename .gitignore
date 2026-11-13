@@ -1,0 +1,14 @@
+# 秘密情報（08-infrastructure.md §4）
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# トレース（trace_storage のボリューム。中身は社外秘を含む）
+backend/traces/*
+!backend/traces/.gitkeep

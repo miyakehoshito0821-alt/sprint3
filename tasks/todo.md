@@ -13,13 +13,13 @@
 **Description:** `docker-compose.yml`（db・backend、ネットワーク `internal`/`edge`、ボリューム db_data・document_storage・trace_storage）、`.env.example`、uv の backend プロジェクト（FastAPI、Ruff、mypy、pytest）を作る。起動時に `.env.example` の全変数があることを確かめ、足りなければ起動しない。版は source-driven-development で選ぶ。
 
 **Acceptance criteria:**
-- [ ] `docker compose up -d --build` で db と backend が起動し、ホストから 8000・5432 に届かない
-- [ ] 変数が 1 つ欠けた `.env` では backend が起動せず、欠けた変数名をログに出す
-- [ ] SPEC.md の backend の検査コマンド（ruff format --check・ruff check・mypy・pytest tests/unit）がすべて動いて通る
+- [x] `docker compose up -d --build` で db と backend が起動し、ホストから 8000・5432 に届かない
+- [x] 変数が 1 つ欠けた `.env` では backend が起動せず、欠けた変数名をログに出す
+- [x] SPEC.md の backend の検査コマンド（ruff format --check・ruff check・mypy・pytest tests/unit）がすべて動いて通る
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/unit`
-- [ ] Manual check: 08 §8 #4（ホストから 8000・5432 につながらない）
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/unit`
+- [x] Manual check: 08 §8 #4（ホストから 8000・5432 につながらない）
 
 **Dependencies:** None
 

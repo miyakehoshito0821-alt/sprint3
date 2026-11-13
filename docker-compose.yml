@@ -1,0 +1,48 @@
+# 08-infrastructure.md §1・§3。ホストに開けるのは frontend の 3000 番だけ（frontend は Task 2 で足す）。
+# 書き方: https://docs.docker.com/reference/compose-file/services/ と
+#         https://docs.docker.com/reference/compose-file/networks/
+
+services:
+  db:
+    image: postgres:18.7-trixie
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - db_data:/var/lib/postgresql
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  backend:
+    build: ./backend
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      # 開発中はソースをバインドし、コンテナの中の検査とテストが今のコードを見るようにする
+      - ./backend:/workspace/backend
+      - ./.env.example:/workspace/.env.example:ro
+      - document_storage:/data/documents
+      - trace_storage:/workspace/backend/traces
+    networks:
+      - internal
+      - edge
+
+networks:
+  # 外と通信できない。db と backend だけ
+  internal:
+    internal: true
+  # 普通のブリッジ。frontend と backend（Claude API への外向きの通信もここ）
+  edge: {}
+
+volumes:
+  db_data:
+  document_storage:
+  trace_storage:
