@@ -13,7 +13,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from sqlalchemy import Engine, create_engine
 
-from app.agent.control import RunLimits
+from app.agent.guardrails import RunLimits
 from app.agent.job import AgentFn, JobRegistry
 from app.agent.recovery import recover_interrupted_runs
 from app.api import auth, case_detail, cases, documents, runs

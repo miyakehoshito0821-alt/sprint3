@@ -428,7 +428,7 @@
 - [ ] トレースが 1 実行 1 ファイルで、呼び出しの件数が実際と一致し、中止した実行にも残る（TC-070〜TC-072, TC-105）
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/eval -m stub && docker compose exec backend uv run pytest tests/unit -k "tc132 or tc145 or tc146"`
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/eval -m stub && docker compose exec backend uv run pytest tests/unit -k tc132 && docker compose exec backend uv run pytest tests/integration -k "tc145 or tc146"`（TC-145・146 は DB を使うので結合テストに置く。TC-130・131 と同じ）
 
 **Dependencies:** Task 19, Task 16
 
