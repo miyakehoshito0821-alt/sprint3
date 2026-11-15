@@ -443,13 +443,13 @@
 **Description:** サンプル 1〜5 を実 API で流し、一致率（09 冒頭の数え方）・引用元の付与率・実行時間・外への送り先・Web 検索の数・自己修正の巡回数をトレースと結果から測るテストを `real_api` の印で作る。**実 API の実行は利用者が流す**（費用がかかる）。
 
 **Acceptance criteria:**
-- [ ] `-m real_api` で TC-021〜023, TC-028〜030, TC-039, TC-097, TC-101, TC-102, TC-104, TC-111〜TC-115 が判定される
-- [ ] 一致率の数え方が 09 冒頭のとおりであることを、手で作った出力で単体テストする
-- [ ] 実 API の 3 案件同時の実行（TC-099 の実 API の部分）が測れる
+- [x] `-m real_api` で TC-021〜023, TC-028〜030, TC-039, TC-097, TC-101, TC-102, TC-104, TC-111〜TC-115 が判定される
+- [x] 一致率の数え方が 09 冒頭のとおりであることを、手で作った出力で単体テストする
+- [x] 実 API の 3 案件同時の実行（TC-099 の実 API の部分）が測れる
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/unit -k match_rate`
-- [ ] Manual check（利用者が流す）: `docker compose exec backend uv run pytest tests/eval -m real_api` の結果を記録する
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/unit -k match_rate`
+- [ ] Manual check（利用者が流す。Checkpoint C で）: `docker compose exec backend uv run pytest tests/eval -m real_api` の結果を記録する
 
 **Dependencies:** Task 20, Task 13
 
