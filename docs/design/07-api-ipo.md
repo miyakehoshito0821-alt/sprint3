@@ -1103,6 +1103,13 @@ PATCH /api/v1/cases/9a1e…/items/41c2…/fields/wt
 5. TOOL-12 が ok を返したら、1 つのトランザクションで: T-07 を成功か品目なしにし、finished_at・件数を書く → T-03.current_run_id を付け替え、status を確認中、needs_rerun を false、version を 1 増やす → 前の current_run_id の T-09〜T-12 の行を消す（T-07・T-08 は残す。R-08-3、ADR-005）
 6. 止まったとき（FILE_UNREADABLE、ROW_LIMIT、LLM_API_ERROR、TIMEOUT、TOOL_CALL_LIMIT、TOKEN_LIMIT、BUDGET_LIMIT、CANCELLED）は、1 つのトランザクションで: T-07 を失敗にし、failure_code・failure_detail・finished_at を書く → その実行の T-09〜T-12 の行を消す（T-08 は残す。R-08-2、ADR-005）→ T-03.status を失敗にし、version を 1 増やす（current_run_id は変えない）。トレースは残す（R-14-4）
 
+**JOB-01 の決まり（実装で明示した）**
+
+- JOB-01 は実行ごとに専用のスレッドで動く。API-11 の応答のあとに起動するので、実行の行が見えるまで最大 5 秒待ってから始める
+- エージェントが TOOL-12 の ok に至らずに終わったとき、予期しない失敗で止まったときは LLM_API_ERROR の失敗にする（failure_detail は null。理由はトレースに残す）
+- ツール呼び出しは、300 回目を数えたところで止める（その呼び出しは行わない。GR-06）
+- サーバーの停止のときは、動いている JOB-01 に止まるよう伝えて待つ。このとき実行には何も書かず、次の起動の JOB-02 が失敗（INTERRUPTED）にする
+
 ## 5. 外部サービス呼び出し
 
 | 呼ぶ先 | 何を | どの操作から | 失敗時 | タイムアウト | 由来 |

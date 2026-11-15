@@ -18,7 +18,13 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.agent.tools.context import RunContext, ToolError, document_in_run, read_original
+from app.agent.tools.context import (
+    RunContext,
+    ToolError,
+    document_in_run,
+    read_original,
+    unreadable,
+)
 from app.db.models import Document, RunDocument
 from app.domain.documents import kind_of, pdf_is_scanned, pdf_page_count
 from app.storage.documents import document_path, save_document
@@ -97,9 +103,9 @@ def expand_eml(ctx: RunContext, doc_id: str) -> dict[str, Any]:
         try:
             message = email.message_from_bytes(read_original(parent), policy=email.policy.default)
         except Exception:  # 標準の email は壊れたメールでも例外を出さずに読むことが多い
-            raise ToolError("FILE_UNREADABLE", parent.file_name) from None
+            raise unreadable(parent) from None
         if not isinstance(message, EmailMessage):
-            raise ToolError("FILE_UNREADABLE", parent.file_name)
+            raise unreadable(parent)
         attachments = list(
             session.scalars(
                 select(Document)

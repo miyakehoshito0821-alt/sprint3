@@ -19,7 +19,7 @@ from app.agent.tools.progress import report_progress
 from app.agent.tools.save import correct_item, extract_rows, mark_document
 from app.agent.tools.validate import validate_workspace
 from tests.fixtures.generate import FIXTURES_DIR
-from tests.helpers.runs import new_case, start_run
+from tests.helpers.runs import new_case, start_reading, start_run
 from tests.integration.conftest import login
 
 BOOK = FIXTURES_DIR / "samples" / "01" / "ItemList_K-Plant_Piping.xlsx"
@@ -82,6 +82,7 @@ def value_of(engine: Engine, row_id: str, item: str) -> str | None:
 
 def mark_all_read(ctx: RunContext) -> None:
     for doc_id in docs(ctx).values():
+        start_reading(ctx, doc_id)
         mark_document(ctx, doc_id, "読込済")
 
 
@@ -313,6 +314,7 @@ def test_tool11_rejects_an_unknown_phase(ctx: RunContext) -> None:
 
 def test_tool10_mark_document_records_the_reading_state(ctx: RunContext) -> None:
     book = docs(ctx)[BOOK.name]
+    start_reading(ctx, book)
 
     mark_document(ctx, book, "読込済")
 
@@ -391,6 +393,7 @@ def test_tc131_no_items_finishes_as_no_items(ctx: RunContext, engine: Engine) ->
 def test_tc131_unmet_i_a_document_is_not_read(ctx: RunContext) -> None:
     book = docs(ctx)[BOOK.name]
     extract_rows(ctx, book, [row(book, 1)])
+    start_reading(ctx, book)
     mark_document(ctx, book, "読込済")
     validate_workspace(ctx)
 

@@ -10,12 +10,12 @@ from typing import Any
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from app.agent.tools.context import RunContext, ToolError, document_in_run
-from app.db.models import FieldCitation, FieldConflict, ItemLine, LineField, RunDocument
+from app.agent.tools.context import RunContext, ToolError, document_in_run, move_document
+from app.db.models import FieldCitation, FieldConflict, ItemLine, LineField
 from app.domain.validation import FIELDS
 
 MAX_ROWS = 200  # R-05-9
-MARK_STATUSES = {"読込済", "スキップ", "読込失敗"}
+MARK_STATUSES = {"読込済", "スキップ", "読込失敗"}  # 遷移は T-08 の表で確かめる（move_document）
 
 
 def _check_source(session: Session, ctx: RunContext, source: dict[str, Any]) -> None:
@@ -160,10 +160,5 @@ def mark_document(ctx: RunContext, doc_id: str, status: str) -> dict[str, Any]:
         )
     with Session(ctx.engine) as session, session.begin():
         document = document_in_run(session, ctx, doc_id)
-        state = session.get(RunDocument, (ctx.run_id, document.id))
-        if state is None:
-            raise ToolError("DOC_NOT_IN_RUN", doc_id)
-        state.status = status
-        state.skip_reason = "対応しない形式の添付" if status == "スキップ" else None
-        state.updated_at = datetime.now(UTC)
+        move_document(session, ctx.run_id, document.id, status)
         return {"saved": 1, "row_ids": [], "total_rows": _total(session, ctx)}

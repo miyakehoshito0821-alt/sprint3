@@ -8,8 +8,9 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
+from sqlalchemy.orm import Session
 
-from app.agent.tools.context import RunContext
+from app.agent.tools.context import RunContext, move_document
 
 
 def new_case(client: TestClient, name: str, files: list[Path]) -> str:
@@ -46,3 +47,9 @@ def start_run(engine: Engine, case_id: str, tmp_path: Path) -> RunContext:
         case_id=uuid.UUID(case_id),
         document_root=tmp_path / "documents",
     )
+
+
+def start_reading(ctx: RunContext, doc_id: str) -> None:
+    """抽出サブエージェントへの割り当て（ハーネス）の代わりに、書類を読込中にする。"""
+    with Session(ctx.engine) as session, session.begin():
+        move_document(session, ctx.run_id, uuid.UUID(doc_id), "読込中")

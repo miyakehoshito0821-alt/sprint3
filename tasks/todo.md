@@ -402,12 +402,12 @@
 **Description:** 実行の開始（同時 3 案件まで、確定済みは不可、run_id の形）、実行の状態（2 秒ごとのポーリング用）、中止、JOB-01 を FastAPI の中の背景の処理として回す器（失敗・中止で作業領域を捨てる、読込状態は残す）、起動時の JOB-02 を作る。この時点のエージェントは決まった手順でツールを呼ぶスタブ。
 
 **Acceptance criteria:**
-- [ ] 段階が 読み込み → 抽出 → 検証 → 自己修正 → 完了 の順に進む。確認中の再実行は了承しないと何も変わらない（TC-042, TC-044）
-- [ ] 実行中は R-08-4 の操作がすべてできない。3 案件まで同時に動き、4 件目は E-RUN-LIMIT、確定済みは E-STATE（TC-046, TC-047, TC-079, TC-080, TC-099 のスタブの部分）
-- [ ] 起動時に実行中のまま残った実行が INTERRUPTED の失敗になる。実行と読込状態の表に無い遷移は拒まれる（TC-095, TC-136 の T-07・T-08）
+- [x] 段階が 読み込み → 抽出 → 検証 → 自己修正 → 完了 の順に進む。確認中の再実行は了承しないと何も変わらない（TC-042, TC-044）
+- [x] 実行中は R-08-4 の操作がすべてできない。3 案件まで同時に動き、4 件目は E-RUN-LIMIT、確定済みは E-STATE（TC-046, TC-047, TC-079, TC-080, TC-099 のスタブの部分）
+- [x] 起動時に実行中のまま残った実行が INTERRUPTED の失敗になる。実行と読込状態の表に無い遷移は拒まれる（TC-095, TC-136 の T-07・T-08）
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc042 or tc044 or tc046 or tc047 or tc079 or tc080 or tc095 or tc099 or tc136"`
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc042 or tc044 or tc046 or tc047 or tc079 or tc080 or tc095 or tc099 or tc136"`
 
 **Dependencies:** Task 18, Task 4
 

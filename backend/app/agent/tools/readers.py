@@ -10,7 +10,7 @@ from typing import Any
 from openpyxl import load_workbook
 from openpyxl.utils.cell import range_boundaries
 
-from app.agent.tools.context import RunContext, ToolError, load_document
+from app.agent.tools.context import RunContext, ToolError, load_document, unreadable
 from app.pdf import page_image_png, page_texts
 
 MAX_TEXT_PAGES = 10  # TOOL-03 は 1 回 10 ページまで
@@ -35,7 +35,7 @@ def read_xlsx(
     try:
         workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
     except Exception:  # openpyxl は壊れ方に応じていろいろな例外を出す
-        raise ToolError("FILE_UNREADABLE", document.file_name) from None
+        raise unreadable(document) from None
     try:
         names = list(workbook.sheetnames)
         if sheet is not None and sheet not in names:
@@ -82,7 +82,7 @@ def read_pdf_text(
         raise ToolError("INVALID_ARGUMENT", "ページは 1 から、1 回 10 ページまで指定してください")
     texts = page_texts(content, page_from, page_to)
     if texts is None:
-        raise ToolError("FILE_UNREADABLE", document.file_name)
+        raise unreadable(document)
     if not texts:
         raise ToolError("INVALID_ARGUMENT", "ページ番号が書類のページ数を超えています")
     return [
@@ -100,5 +100,5 @@ def read_pdf_page_image(ctx: RunContext, doc_id: str, page: int) -> dict[str, An
     except IndexError:
         raise ToolError("INVALID_ARGUMENT", "ページ番号が書類のページ数を超えています") from None
     if image is None:
-        raise ToolError("FILE_UNREADABLE", document.file_name)
+        raise unreadable(document)
     return {"page": page, "image": image}
