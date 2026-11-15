@@ -1,0 +1,179 @@
+{
+  "sample": "05",
+  "title": "EPC-P 社 製油所改修（混在）",
+  "features": [
+    "inch",
+    "qty_conflict",
+    "grade_mismatch",
+    "od_wt_swapped",
+    "no_delivery"
+  ],
+  "documents": [
+    "ItemList_P-Refinery.xlsx",
+    "TechSpec_P-Refinery.pdf"
+  ],
+  "lines": [
+    {
+      "no": 1,
+      "desc": "Line Pipe",
+      "std": "API 5L",
+      "grade": "X52",
+      "od": "114.3",
+      "wt": "6.02",
+      "len": "12000",
+      "end": "BE",
+      "qty": "60",
+      "unit": "本",
+      "deliv": "2027-04-10",
+      "rem": null,
+      "source": [
+        "ItemList_P-Refinery.xlsx Item List!A5:L5"
+      ],
+      "expect": {
+        "od": {
+          "original": "4.5\""
+        },
+        "wt": {
+          "original": "0.237\""
+        }
+      }
+    },
+    {
+      "no": 2,
+      "desc": "Line Pipe",
+      "std": "API 5L",
+      "grade": "X52",
+      "od": "88.9",
+      "wt": "5.49",
+      "len": "5-7m",
+      "end": "PE",
+      "qty": "30",
+      "unit": "本",
+      "deliv": "2027-04-10",
+      "rem": null,
+      "source": [
+        "ItemList_P-Refinery.xlsx Item List!A6:L6"
+      ],
+      "expect": {
+        "od": {
+          "original": "3.5\""
+        },
+        "wt": {
+          "original": "0.216\""
+        },
+        "len": {
+          "judge": "check",
+          "rule": "length_unparsed",
+          "reason": "長さの表記を換算できません"
+        }
+      }
+    },
+    {
+      "no": 3,
+      "desc": "Seamless Pipe",
+      "std": "ASTM A106",
+      "grade": "B",
+      "od": "168.3",
+      "wt": "7.11",
+      "len": "12000",
+      "end": "BE",
+      "qty": null,
+      "unit": "本",
+      "deliv": "2027-04-10",
+      "rem": null,
+      "source": [
+        "ItemList_P-Refinery.xlsx Item List!A7:L7",
+        "TechSpec_P-Refinery.pdf p.1"
+      ],
+      "expect": {
+        "qty": {
+          "judge": "warn",
+          "rule": "d",
+          "candidates": [
+            {
+              "value": "40",
+              "source": "ItemList_P-Refinery.xlsx Item List!A7:L7"
+            },
+            {
+              "value": "42",
+              "source": "TechSpec_P-Refinery.pdf p.1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "no": 4,
+      "desc": "Seamless Pipe",
+      "std": "ASTM A106",
+      "grade": "X52",
+      "od": "114.3",
+      "wt": "6.02",
+      "len": "SRL",
+      "end": "BE",
+      "qty": "20",
+      "unit": "本",
+      "deliv": "2027-04-10",
+      "rem": null,
+      "source": [
+        "ItemList_P-Refinery.xlsx Item List!A8:L8"
+      ],
+      "expect": {
+        "grade": {
+          "judge": "warn",
+          "rule": "c"
+        }
+      }
+    },
+    {
+      "no": 5,
+      "desc": "ERW Pipe",
+      "std": "ASTM A53",
+      "grade": "B",
+      "od": "60.3",
+      "wt": "3.91",
+      "len": "6000",
+      "end": "PE",
+      "qty": "1.8",
+      "unit": "t",
+      "deliv": null,
+      "rem": null,
+      "source": [
+        "ItemList_P-Refinery.xlsx Item List!A9:L9"
+      ],
+      "expect": {
+        "deliv": {
+          "judge": "warn",
+          "rule": "a"
+        }
+      }
+    },
+    {
+      "no": 6,
+      "desc": "Line Pipe",
+      "std": "API 5L",
+      "grade": "X42",
+      "od": "8.18",
+      "wt": "219.1",
+      "len": "12000",
+      "end": "BE",
+      "qty": "16",
+      "unit": "本",
+      "deliv": "2027-04-10",
+      "rem": null,
+      "source": [
+        "ItemList_P-Refinery.xlsx Item List!A10:L10"
+      ],
+      "expect": {
+        "od": {
+          "judge": "warn",
+          "rule": "b"
+        },
+        "wt": {
+          "judge": "warn",
+          "rule": "b"
+        }
+      }
+    }
+  ]
+}

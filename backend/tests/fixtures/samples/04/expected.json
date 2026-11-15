@@ -1,0 +1,86 @@
+{
+  "sample": "04",
+  "title": "EPC-N 社 ガスプラント（添付つき .eml）",
+  "features": [
+    "eml",
+    "attachment_xlsx",
+    "attachment_unsupported"
+  ],
+  "documents": [
+    "RFQ_N-GasPlant.eml"
+  ],
+  "lines": [
+    {
+      "no": 1,
+      "desc": "Line Pipe",
+      "std": "API 5L",
+      "grade": "B",
+      "od": "114.3",
+      "wt": "6.02",
+      "len": "12000",
+      "end": "BE",
+      "qty": "80",
+      "unit": "本",
+      "deliv": "ARO 10 weeks",
+      "rem": null,
+      "source": [
+        "RFQ_N-GasPlant.eml 添付 ItemList_N.xlsx Item List!A5:L5",
+        "RFQ_N-GasPlant.eml 本文「納期は受注後 10 週でお願いします。」"
+      ]
+    },
+    {
+      "no": 2,
+      "desc": "Line Pipe",
+      "std": "API 5L",
+      "grade": "B",
+      "od": "168.3",
+      "wt": "7.11",
+      "len": "12000",
+      "end": "BE",
+      "qty": "64",
+      "unit": "本",
+      "deliv": "ARO 10 weeks",
+      "rem": null,
+      "source": [
+        "RFQ_N-GasPlant.eml 添付 ItemList_N.xlsx Item List!A6:L6",
+        "RFQ_N-GasPlant.eml 本文「納期は受注後 10 週でお願いします。」"
+      ]
+    },
+    {
+      "no": 3,
+      "desc": "Line Pipe",
+      "std": "API 5L",
+      "grade": "X60",
+      "od": "219.1",
+      "wt": "8.18",
+      "len": "DRL",
+      "end": "BE",
+      "qty": "1200",
+      "unit": "m",
+      "deliv": "ARO 10 weeks",
+      "rem": null,
+      "source": [
+        "RFQ_N-GasPlant.eml 添付 ItemList_N.xlsx Item List!A7:L7",
+        "RFQ_N-GasPlant.eml 本文「納期は受注後 10 週でお願いします。」"
+      ]
+    },
+    {
+      "no": 4,
+      "desc": "Seamless Pipe",
+      "std": "ASTM A106",
+      "grade": "B",
+      "od": "60.3",
+      "wt": "3.91",
+      "len": "SRL",
+      "end": "PE",
+      "qty": "36",
+      "unit": "本",
+      "deliv": "ARO 10 weeks",
+      "rem": "Pickled",
+      "source": [
+        "RFQ_N-GasPlant.eml 添付 ItemList_N.xlsx Item List!A8:L8",
+        "RFQ_N-GasPlant.eml 本文「納期は受注後 10 週でお願いします。」"
+      ]
+    }
+  ]
+}

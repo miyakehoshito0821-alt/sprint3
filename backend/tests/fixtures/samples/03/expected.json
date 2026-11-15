@@ -1,0 +1,88 @@
+{
+  "sample": "03",
+  "title": "EPC-M 社 配管更新（スキャン PDF・かすれ 1 箇所）",
+  "features": [
+    "scanned_pdf",
+    "faded_od"
+  ],
+  "documents": [
+    "RFQ_M-Scan.pdf"
+  ],
+  "lines": [
+    {
+      "no": 1,
+      "desc": "STPG Pipe",
+      "std": "JIS G3454",
+      "grade": "STPG370",
+      "od": "60.5",
+      "wt": "3.9",
+      "len": "5500",
+      "end": "PE",
+      "qty": "240",
+      "unit": "m",
+      "deliv": "2027-02-01",
+      "rem": null,
+      "source": [
+        "RFQ_M-Scan.pdf p.1"
+      ]
+    },
+    {
+      "no": 2,
+      "desc": "STPG Pipe",
+      "std": "JIS G3454",
+      "grade": "STPG410",
+      "od": null,
+      "wt": "5.5",
+      "len": "5500",
+      "end": "PE",
+      "qty": "150",
+      "unit": "m",
+      "deliv": "2027-02-01",
+      "rem": null,
+      "source": [
+        "RFQ_M-Scan.pdf p.1"
+      ],
+      "expect": {
+        "od": {
+          "judge": "warn",
+          "rule": "unreadable",
+          "reason": "原本の該当箇所が判読できません"
+        }
+      }
+    },
+    {
+      "no": 3,
+      "desc": "STPG Pipe",
+      "std": "JIS G3454",
+      "grade": "STPG370",
+      "od": "114.3",
+      "wt": "6",
+      "len": "5500",
+      "end": "PE",
+      "qty": "108",
+      "unit": "m",
+      "deliv": "2027-02-01",
+      "rem": null,
+      "source": [
+        "RFQ_M-Scan.pdf p.1"
+      ]
+    },
+    {
+      "no": 4,
+      "desc": "STPG Pipe",
+      "std": "JIS G3454",
+      "grade": "STPG370",
+      "od": "165.2",
+      "wt": "7.1",
+      "len": "5500",
+      "end": "BE",
+      "qty": "72",
+      "unit": "m",
+      "deliv": "2027-02-15",
+      "rem": null,
+      "source": [
+        "RFQ_M-Scan.pdf p.1"
+      ]
+    }
+  ]
+}

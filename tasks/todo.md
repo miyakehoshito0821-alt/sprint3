@@ -280,13 +280,13 @@
 **Description:** `backend/tests/fixtures/samples/01〜05/` に架空のサンプル案件の書類と正解の Item List（JSON）を、生成スクリプトで作る。あわせて、壊れた PDF・品目の無い PDF・200 行と 201 行の案件の書類を作る。社外秘の実データは使わない。開発用の依存 reportlab・Pillow は plan.md の決定（2026-11-13）で承認済み。
 
 **Acceptance criteria:**
-- [ ] サンプル 1〜5 が EVAL-01〜05 の入力例のとおりの特徴を持つ（.xlsx だけ／文字の PDF／スキャン PDF（かすれ 1 箇所）／添付つき .eml（対応しない添付を含む）／inch・数量の食い違い・規格の不整合・納期なしの混在）
-- [ ] 各サンプルの正解 JSON が 13 列の定義（R-05-1〜R-05-5）に従う
-- [ ] 生成スクリプトを流し直すと同じファイルができる
+- [x] サンプル 1〜5 が EVAL-01〜05 の入力例のとおりの特徴を持つ（.xlsx だけ／文字の PDF／スキャン PDF（かすれ 1 箇所）／添付つき .eml（対応しない添付を含む）／inch・数量の食い違い・規格の不整合・納期なしの混在）
+- [x] 各サンプルの正解 JSON が 13 列の定義（R-05-1〜R-05-5）に従う
+- [x] 生成スクリプトを流し直すと同じファイルができる
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/unit -k fixtures`（正解 JSON の形の検査）
-- [ ] Manual check: 各サンプルを開いて、特徴が入っていることを人が見る
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/unit -k fixtures`（正解 JSON の形の検査）
+- [ ] Manual check: 各サンプルを開いて、特徴が入っていることを人が見る — 2026-11-15 エージェントがスキャン PDF を画像にして、かすれ 1 箇所と他の欄が読めることを確かめた。利用者の確認は Checkpoint C で
 
 **Dependencies:** Task 3
 

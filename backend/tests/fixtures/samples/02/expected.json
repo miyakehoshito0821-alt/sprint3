@@ -1,0 +1,97 @@
+{
+  "sample": "02",
+  "title": "EPC-L 社 パイプライン延伸（文字の PDF）",
+  "features": [
+    "text_pdf"
+  ],
+  "documents": [
+    "RFQ_L-Pipeline_Spec.pdf"
+  ],
+  "lines": [
+    {
+      "no": 1,
+      "desc": "Line Pipe",
+      "std": "API 5L",
+      "grade": "X42",
+      "od": "323.9",
+      "wt": "9.53",
+      "len": "12000",
+      "end": "BE",
+      "qty": "50",
+      "unit": "本",
+      "deliv": "ARO 12 weeks",
+      "rem": "NACE",
+      "source": [
+        "RFQ_L-Pipeline_Spec.pdf p.1"
+      ]
+    },
+    {
+      "no": 2,
+      "desc": "Line Pipe",
+      "std": "API 5L",
+      "grade": "X42",
+      "od": "273.1",
+      "wt": "9.27",
+      "len": "12000",
+      "end": "BE",
+      "qty": "40",
+      "unit": "本",
+      "deliv": "ARO 12 weeks",
+      "rem": null,
+      "source": [
+        "RFQ_L-Pipeline_Spec.pdf p.1"
+      ]
+    },
+    {
+      "no": 3,
+      "desc": "Seamless Pipe",
+      "std": "ASTM A106",
+      "grade": "B",
+      "od": "168.3",
+      "wt": "10.97",
+      "len": "SRL",
+      "end": "BE",
+      "qty": "24",
+      "unit": "本",
+      "deliv": "2027-01-20",
+      "rem": null,
+      "source": [
+        "RFQ_L-Pipeline_Spec.pdf p.1"
+      ]
+    },
+    {
+      "no": 4,
+      "desc": "Seamless Pipe",
+      "std": "ASTM A106",
+      "grade": "C",
+      "od": "114.3",
+      "wt": "8.56",
+      "len": "DRL",
+      "end": "BE",
+      "qty": "300",
+      "unit": "m",
+      "deliv": "2027-01-20",
+      "rem": null,
+      "source": [
+        "RFQ_L-Pipeline_Spec.pdf p.1"
+      ]
+    },
+    {
+      "no": 5,
+      "desc": "ERW Pipe",
+      "std": "ASTM A53",
+      "grade": "A",
+      "od": "60.3",
+      "wt": "5.54",
+      "len": "6000",
+      "end": "PE",
+      "qty": "1.2",
+      "unit": "t",
+      "deliv": "ARO 12 weeks",
+      "rem": null,
+      "source": [
+        "RFQ_L-Pipeline_Spec.pdf p.2"
+      ]
+    }
+  ]
+}

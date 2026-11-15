@@ -8,6 +8,7 @@ dependencies = [
     "argon2-cffi>=25.1.0",
     "claude-agent-sdk>=0.2.181",
     "fastapi>=0.162.5",
+    "openpyxl>=3.1.5",
     "psycopg[binary]>=3.3.9",
     "pypdfium2>=5.15.2",
     "python-multipart>=0.0.33",
@@ -20,7 +21,9 @@ dependencies = [
 dev = [
     "httpx>=0.28.1",
     "mypy>=2.4.1",
+    "pillow>=13.0.0",
     "pytest>=9.2.0",
+    "reportlab>=5.1.0",
     "ruff>=0.17.5",
 ]
 

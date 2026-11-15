@@ -1,0 +1,114 @@
+{
+  "sample": "01",
+  "title": "EPC-K 社 プラント配管（.xlsx だけ）",
+  "features": [
+    "xlsx_only"
+  ],
+  "documents": [
+    "ItemList_K-Plant_Piping.xlsx"
+  ],
+  "lines": [
+    {
+      "no": 1,
+      "desc": "Line Pipe",
+      "std": "API 5L",
+      "grade": "X52",
+      "od": "168.3",
+      "wt": "7.11",
+      "len": "12000",
+      "end": "BE",
+      "qty": "120",
+      "unit": "本",
+      "deliv": "2027-02-15",
+      "rem": null,
+      "source": [
+        "ItemList_K-Plant_Piping.xlsx Item List!A5:L5"
+      ]
+    },
+    {
+      "no": 2,
+      "desc": "Line Pipe",
+      "std": "API 5L",
+      "grade": "X52",
+      "od": "219.1",
+      "wt": "8.18",
+      "len": "DRL",
+      "end": "BE",
+      "qty": "860",
+      "unit": "m",
+      "deliv": "2027-02-15",
+      "rem": null,
+      "source": [
+        "ItemList_K-Plant_Piping.xlsx Item List!A6:L6"
+      ]
+    },
+    {
+      "no": 3,
+      "desc": "Seamless Pipe",
+      "std": "ASTM A106",
+      "grade": "B",
+      "od": "114.3",
+      "wt": "6.02",
+      "len": "SRL",
+      "end": "BE",
+      "qty": "45",
+      "unit": "本",
+      "deliv": "2027-03-01",
+      "rem": null,
+      "source": [
+        "ItemList_K-Plant_Piping.xlsx Item List!A7:L7"
+      ]
+    },
+    {
+      "no": 4,
+      "desc": "Seamless Pipe",
+      "std": "ASTM A106",
+      "grade": "B",
+      "od": "60.3",
+      "wt": "3.91",
+      "len": "6000",
+      "end": "PE",
+      "qty": "30",
+      "unit": "本",
+      "deliv": "2027-03-01",
+      "rem": null,
+      "source": [
+        "ItemList_K-Plant_Piping.xlsx Item List!A8:L8"
+      ]
+    },
+    {
+      "no": 5,
+      "desc": "ERW Pipe",
+      "std": "ASTM A53",
+      "grade": "B",
+      "od": "88.9",
+      "wt": "5.49",
+      "len": "6000",
+      "end": "PE",
+      "qty": "2.5",
+      "unit": "t",
+      "deliv": "2027-03-01",
+      "rem": "Galv.",
+      "source": [
+        "ItemList_K-Plant_Piping.xlsx Item List!A9:L9"
+      ]
+    },
+    {
+      "no": 6,
+      "desc": "CS Pipe",
+      "std": "JIS G3454",
+      "grade": "STPG370",
+      "od": "114.3",
+      "wt": "6",
+      "len": "5500",
+      "end": "PE",
+      "qty": "20",
+      "unit": "本",
+      "deliv": "2027-03-15",
+      "rem": null,
+      "source": [
+        "ItemList_K-Plant_Piping.xlsx Item List!A10:L10"
+      ]
+    }
+  ]
+}
