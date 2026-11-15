@@ -1,7 +1,4 @@
-"""書類を読むツール TOOL-01〜TOOL-05（03-agent.md、GR-02, GR-03、R-03-5）と TC-130 の 2 行目。
-
-実行の開始（T-07 と T-08 の登録）は Task 19 のハーネスが行う。ここでは SQL で用意する。
-"""
+"""書類を読むツール TOOL-01〜TOOL-05（03-agent.md、GR-02, GR-03、R-03-5）と TC-130 の 2 行目。"""
 
 import io
 import os
@@ -19,46 +16,11 @@ from app.agent.tools.documents import list_documents
 from app.agent.tools.eml import expand_eml
 from app.agent.tools.readers import read_pdf_page_image, read_pdf_text, read_xlsx
 from tests.fixtures.generate import FIXTURES_DIR
+from tests.helpers.runs import new_case, start_run
 from tests.integration.conftest import login
 
 SAMPLES = FIXTURES_DIR / "samples"
 SPECIAL = FIXTURES_DIR / "special"
-
-
-def new_case(client: TestClient, name: str, files: list[Path]) -> str:
-    response = client.post("/api/v1/cases", json={"name": name, "received_date": "2026-11-13"})
-    case_id: str = response.json()["case"]["id"]
-    response = client.post(
-        f"/api/v1/cases/{case_id}/documents",
-        data={"version": "1"},
-        files=[("files", (path.name, path.read_bytes())) for path in files],
-    )
-    assert response.status_code == 201, response.text
-    return case_id
-
-
-def start_run(engine: Engine, case_id: str, tmp_path: Path) -> RunContext:
-    """実行を 1 つ作り、その時点の案件の書類を T-08 に未読込で登録する（Task 19 の代わり）。"""
-    run_id = f"run_20261115_100000_{uuid.uuid4().hex[:4]}"
-    with engine.begin() as connection:
-        user_id = connection.execute(text("SELECT id FROM users LIMIT 1")).scalar_one()
-        connection.execute(
-            text("INSERT INTO runs (id, case_id, trace_path, started_by) VALUES (:r, :c, :t, :u)"),
-            {"r": run_id, "c": case_id, "t": str(tmp_path / f"{run_id}.jsonl"), "u": user_id},
-        )
-        connection.execute(
-            text(
-                "INSERT INTO run_documents (run_id, document_id)"
-                " SELECT :r, id FROM documents WHERE case_id = :c"
-            ),
-            {"r": run_id, "c": case_id},
-        )
-    return RunContext(
-        engine=engine,
-        run_id=run_id,
-        case_id=uuid.UUID(case_id),
-        document_root=tmp_path / "documents",
-    )
 
 
 def doc_id(ctx: RunContext, file_name: str) -> str:

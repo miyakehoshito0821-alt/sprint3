@@ -382,12 +382,12 @@
 **Description:** （Task 17 から: TOOL-09 を作業領域につなぐ部分もここで作る）作業領域（run_id に属する T-09〜T-12）への extract／correct／mark_document、進捗の報告（T-07 の段階と件数）、完了条件 (i)〜(v) をプログラムで確かめて作業領域を案件の結果に移す完了の判定を作る。
 
 **Acceptance criteria:**
-- [ ] 201 行目で「ROW_LIMIT」、correct の source 無しで「SOURCE_REQUIRED」、食い違いの項目への correct で「CONFLICT_ITEM」（TC-130 の 1 行目, TC-084）
-- [ ] (i)〜(v) のどれか 1 つ欠けると ok: false と unmet、すべて満たすと ok: true で成功／品目なし（TC-131）
-- [ ] ok のときだけ案件の結果になり、案件が確認中になる（GR-03）
+- [x] 201 行目で「ROW_LIMIT」、correct の source 無しで「SOURCE_REQUIRED」、食い違いの項目への correct で「CONFLICT_ITEM」（TC-130 の 1 行目, TC-084）
+- [x] (i)〜(v) のどれか 1 つ欠けると ok: false と unmet、すべて満たすと ok: true で成功／品目なし（TC-131）
+- [x] ok のときだけ案件の結果になり、案件が確認中になる（GR-03）
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc084 or tc130 or tc131"`
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc084 or tc130 or tc131"`
 
 **Dependencies:** Task 17
 

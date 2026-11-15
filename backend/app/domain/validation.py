@@ -98,6 +98,15 @@ class StandardsTable:
         return any(c == code and _text_key(g) == wanted for c, g in self.grades)
 
 
+def candidate_order(candidate: tuple[str, Source]) -> tuple[str, str, str]:
+    """(d) の候補の並び（ファイル名・位置・値の順）。
+
+    T-12 は並びを持たないので、読むたびにこの順にする。
+    """
+    value, source = candidate
+    return source.file_name, source.location, value
+
+
 def _text_key(value: str) -> str:
     return " ".join(value.split()).casefold()
 
@@ -144,7 +153,9 @@ def _merge_field(name: str, parts: list[tuple[LineState, FieldState]]) -> FieldS
     first = present[0][0]
     if all(_same_value(name, first, value) for value, _ in present):
         return FieldState(value=first, sources=sources)
-    candidates = [(value, f.sources[0]) for value, f in present if f.sources]
+    candidates = sorted(
+        ((value, f.sources[0]) for value, f in present if f.sources), key=candidate_order
+    )
     return FieldState(value=None, sources=sources, candidates=candidates)
 
 
