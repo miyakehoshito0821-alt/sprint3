@@ -3,6 +3,8 @@
 pypdfium2 は型の情報を持たないので、mypy の設定でこのモジュールだけ型なしの呼び出しを許している。
 """
 
+import io
+
 import pypdfium2 as pdfium
 
 
@@ -38,5 +40,57 @@ def is_scanned(content: bytes) -> bool:
                 textpage.close()
                 page.close()
         return True
+    finally:
+        document.close()
+
+
+def page_texts(content: bytes, page_from: int, page_to: int) -> list[str] | None:
+    """page_from〜page_to（1 から、両端を含む）のテキスト。開けない PDF は None。
+
+    書類のページ数を超えた範囲を指したときは空のリスト。
+    """
+    try:
+        document = pdfium.PdfDocument(content)
+    except pdfium.PdfiumError:
+        return None
+    try:
+        if page_to > len(document):
+            return []
+        texts: list[str] = []
+        for index in range(page_from - 1, page_to):
+            page = document[index]
+            textpage = page.get_textpage()
+            try:
+                texts.append(str(textpage.get_text_range()))
+            finally:
+                textpage.close()
+                page.close()
+        return texts
+    finally:
+        document.close()
+
+
+def page_image_png(content: bytes, page_no: int, max_side: int) -> bytes | None:
+    """1 ページを、長辺が max_side px になるよう描いた PNG。開けない PDF は None。
+
+    書類のページ数を超えたページは IndexError。
+    """
+    try:
+        document = pdfium.PdfDocument(content)
+    except pdfium.PdfiumError:
+        return None
+    try:
+        if page_no > len(document):
+            raise IndexError(page_no)
+        page = document[page_no - 1]
+        try:
+            width, height = page.get_size()
+            bitmap = page.render(scale=max_side / max(width, height))
+            image = bitmap.to_pil()
+        finally:
+            page.close()
+        buffer = io.BytesIO()
+        image.save(buffer, format="PNG")
+        return buffer.getvalue()
     finally:
         document.close()

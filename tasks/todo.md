@@ -340,12 +340,12 @@
 **Description:** 書類の一覧、.xlsx のセル（openpyxl）、PDF のページのテキスト（pypdfium2、1 回 10 ページまで）、PDF のページ画像（長辺 2000px まで）、.eml の展開（標準の email、添付を T-04 と T-08 に足し、対応しない形式はスキップ）を作る。`doc_id` はその実行の書類だけ受け付ける（GR-02）。原本は読み取り専用で開く（GR-03）。
 
 **Acceptance criteria:**
-- [ ] サンプル 1〜4 の書類をそれぞれ読め、引用元に要るセル番地・ページ・行番号が返る
-- [ ] 壊れた PDF は「FILE_UNREADABLE」、別の実行の doc_id は「DOC_NOT_IN_RUN」（TC-130 の 2 行目）
-- [ ] .eml の添付が書類の一覧に増え、対応しない添付が「スキップ」になる
+- [x] サンプル 1〜4 の書類をそれぞれ読め、引用元に要るセル番地・ページ・行番号が返る
+- [x] 壊れた PDF は「FILE_UNREADABLE」、別の実行の doc_id は「DOC_NOT_IN_RUN」（TC-130 の 2 行目）
+- [x] .eml の添付が書類の一覧に増え、対応しない添付が「スキップ」になる
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tool01 or tool02 or tool03 or tool04 or tool05 or tc130"`
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tool01 or tool02 or tool03 or tool04 or tool05 or tc130"`
 
 **Dependencies:** Task 9, Task 13
 

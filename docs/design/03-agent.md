@@ -74,13 +74,13 @@
 
 #### ツール一覧（完了条件から逆算する）
 
-すべてこのプロダクトの独自ツール。Claude Agent SDK の組み込みツールは使わない（GR-01）。対象の案件と実行はハーネスが決めて各ツールに渡し、ツールの引数には出さない（GR-02）。`doc_id` は、その実行の書類一覧（TOOL-01）に載った書類だけを指せる。
+すべてこのプロダクトの独自ツール。Claude Agent SDK の組み込みツールは使わない（GR-01）。対象の案件と実行はハーネスが決めて各ツールに渡し、ツールの引数には出さない（GR-02）。`doc_id` は、その実行の書類一覧（TOOL-01）に載った書類だけを指せる。引数の誤り（書類の形式が違う、ページが範囲外や 10 ページを超える、無いシート、読めない範囲）は、どのツールもエラー「INVALID_ARGUMENT」を返す。
 
 | ID | ツール | 目的（どの完了条件のためか） | 入力（型） | 出力（型） | 副作用 | 必要な API- / T- |
 |----|--------|---------------------------|-----------|-----------|--------|-----------------|
 | TOOL-01 | 書類の一覧 | 読む対象を知る。完了条件 (i) の分母 | なし | `[{doc_id: str, file_name: str, kind: "xlsx" \| "pdf" \| "eml" \| "attachment_unsupported", parent_doc_id: str \| null, pages: int \| null, sheets: [str] \| null, status: "未読込" \| "読込中" \| "読込済" \| "スキップ" \| "読込失敗"}]` | read | 書類、書類の読込状態 |
-| TOOL-02 | .xlsx を読む | 品目の値とセル番地の引用元を得る（(ii)(iv)） | `{doc_id: str, sheet: str \| null, range: str \| null}`（null なら全シートの使用範囲） | `{sheets: [str], cells: [{sheet: str, address: str, value: str}]}`。開けないときはエラー「FILE_UNREADABLE」 | read | 原本ファイル（読み取り専用） |
-| TOOL-03 | PDF のページのテキストを読む | 品目の値とページ・該当テキストの引用元を得る | `{doc_id: str, page_from: int, page_to: int}`（1 回 10 ページまで） | `[{page: int, text: str, char_count: int}]`。開けないときは「FILE_UNREADABLE」 | read | 原本ファイル（読み取り専用） |
+| TOOL-02 | .xlsx を読む | 品目の値とセル番地の引用元を得る（(ii)(iv)） | `{doc_id: str, sheet: str \| null, range: str \| null}`（null なら全シートの使用範囲） | `{sheets: [str], cells: [{sheet: str, address: str, value: str}]}`（値の入ったセルだけ。range は sheet と一緒に指定する）。開けないときはエラー「FILE_UNREADABLE」 | read | 原本ファイル（読み取り専用） |
+| TOOL-03 | PDF のページのテキストを読む | 品目の値とページ・該当テキストの引用元を得る | `{doc_id: str, page_from: int, page_to: int}`（1 回 10 ページまで） | `[{page: int, text: str, char_count: int}]`（ページは 1 から。char_count は空白を除いた文字数）。開けないときは「FILE_UNREADABLE」 | read | 原本ファイル（読み取り専用） |
 | TOOL-04 | PDF のページを画像にする | テキストを持たないスキャンのページを読む | `{doc_id: str, page: int}` | `{page: int, image: PNG（長辺 2000px まで）}` | read | 原本ファイル（読み取り専用） |
 | TOOL-05 | .eml を展開する | 本文と添付を読む対象にする（(i)） | `{doc_id: str}` | `{subject: str, from: str, date: str, body_lines: [{line: int, text: str}], attachments: [{doc_id: str, file_name: str, kind: str, supported: bool}]}` | write（添付を書類の一覧に足し、対応しない形式の添付を「スキップ」にする） | 書類、書類の読込状態 |
 | TOOL-06 | 規格表を引く | 自己修正で、寸法・グレードの候補が規格に合うかを確かめる | `{standard: str, od_mm: str \| null, wt_mm: str \| null, grade: str \| null}` | `{known_standard: bool, dimension_exists: bool \| null, grade_exists: bool \| null}` | read | 同梱の規格表（4 規格） |
