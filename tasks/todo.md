@@ -360,12 +360,12 @@
 **Description:** 規格表を引くツールと、品目行の全項目に判定（ok／check／warn）と理由を付ける検証を作る。規則 (a)〜(f)、判読できない箇所、換算できない長さ、未知の規格には (b)(c) をかけない、別の書類の同じ品目のまとめと食い違いの候補（R-06-7）、未解消の数え方（R-06-4）。理由の文言は 04 S-04 の判定の理由の表のとおり。決定的（同じ入力に同じ出力）。
 
 **Acceptance criteria:**
-- [ ] TC-031〜TC-038 と TC-127 の各規則の期待どおりの判定と理由
-- [ ] 未知の規格に (b)(c) をかけない（TC-085）、同じ品目のまとめ（TC-128）、未解消の行（TC-129）
-- [ ] 同じ入力に 2 回かけて同じ結果（TC-037）
+- [x] TC-031〜TC-038 と TC-127 の各規則の期待どおりの判定と理由
+- [x] 未知の規格に (b)(c) をかけない（TC-085）、同じ品目のまとめ（TC-128）、未解消の行（TC-129）
+- [x] 同じ入力に 2 回かけて同じ結果（TC-037）
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/unit -k "tc031 or tc032 or tc033 or tc034 or tc035 or tc036 or tc037 or tc038 or tc085 or tc127 or tc128 or tc129"`
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/unit -k "tc031 or tc032 or tc033 or tc034 or tc035 or tc036 or tc037 or tc038 or tc085 or tc127 or tc128 or tc129"`
 
 **Dependencies:** Task 14
 
@@ -373,11 +373,13 @@
 
 **Files likely touched:** `backend/app/domain/validation.py`, `backend/app/agent/tools/validate.py`, `backend/app/agent/tools/standards.py`, `backend/tests/unit/test_validation.py`
 
+**Note (2026-11-15):** 判定とまとめは DB に依存しない app/domain/validation.py に作った。TOOL-09 を作業領域（T-09〜T-12）につなぐ部分は、作業領域を書く TOOL-10 と一緒に Task 18 で作る
+
 **Estimated scope:** M
 
 ### Task 18: 結果の保存・進捗・完了の判定（TOOL-10〜TOOL-12）
 
-**Description:** 作業領域（run_id に属する T-09〜T-12）への extract／correct／mark_document、進捗の報告（T-07 の段階と件数）、完了条件 (i)〜(v) をプログラムで確かめて作業領域を案件の結果に移す完了の判定を作る。
+**Description:** （Task 17 から: TOOL-09 を作業領域につなぐ部分もここで作る）作業領域（run_id に属する T-09〜T-12）への extract／correct／mark_document、進捗の報告（T-07 の段階と件数）、完了条件 (i)〜(v) をプログラムで確かめて作業領域を案件の結果に移す完了の判定を作る。
 
 **Acceptance criteria:**
 - [ ] 201 行目で「ROW_LIMIT」、correct の source 無しで「SOURCE_REQUIRED」、食い違いの項目への correct で「CONFLICT_ITEM」（TC-130 の 1 行目, TC-084）
