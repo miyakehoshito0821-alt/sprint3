@@ -95,17 +95,36 @@ def _add_attachments(
     return added
 
 
+def _parse(parent: Document) -> EmailMessage:
+    if parent.kind != "eml":
+        raise ToolError("INVALID_ARGUMENT", f"{parent.file_name} は eml ではありません")
+    try:
+        message = email.message_from_bytes(read_original(parent), policy=email.policy.default)
+    except Exception:  # 標準の email は壊れたメールでも例外を出さずに読むことが多い
+        raise unreadable(parent) from None
+    if not isinstance(message, EmailMessage):
+        raise unreadable(parent)
+    return message
+
+
+def _lines(message: EmailMessage) -> list[dict[str, Any]]:
+    lines = _body_text(message).splitlines()
+    return [{"line": n, "text": text} for n, text in enumerate(lines, start=1)]
+
+
+def body_lines(ctx: RunContext, doc_id: str) -> list[dict[str, Any]]:
+    """.eml の本文を行番号つきで返す。何も書かない（抽出サブエージェントへの入力。ADR-009）。"""
+    with Session(ctx.engine) as session:
+        parent = document_in_run(session, ctx, doc_id)
+        session.expunge(parent)
+    return _lines(_parse(parent))
+
+
 def expand_eml(ctx: RunContext, doc_id: str) -> dict[str, Any]:
+    """.eml 自身の読込状態は変えない（未読込のまま。本文は TOOL-13 で抽出する。ADR-009）。"""
     with Session(ctx.engine) as session, session.begin():
         parent = document_in_run(session, ctx, doc_id)
-        if parent.kind != "eml":
-            raise ToolError("INVALID_ARGUMENT", f"{parent.file_name} は eml ではありません")
-        try:
-            message = email.message_from_bytes(read_original(parent), policy=email.policy.default)
-        except Exception:  # 標準の email は壊れたメールでも例外を出さずに読むことが多い
-            raise unreadable(parent) from None
-        if not isinstance(message, EmailMessage):
-            raise unreadable(parent)
+        message = _parse(parent)
         attachments = list(
             session.scalars(
                 select(Document)
@@ -115,11 +134,10 @@ def expand_eml(ctx: RunContext, doc_id: str) -> dict[str, Any]:
         )
         if not attachments:
             attachments = _add_attachments(session, ctx, parent, message)
-        lines = _body_text(message).splitlines()
         return {
             "subject": str(message.get("Subject", "")),
             "from": str(message.get("From", "")),
             "date": str(message.get("Date", "")),
-            "body_lines": [{"line": n, "text": text} for n, text in enumerate(lines, start=1)],
+            "body_lines": _lines(message),
             "attachments": [_attachment_view(document) for document in attachments],
         }

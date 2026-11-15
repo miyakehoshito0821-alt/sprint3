@@ -36,8 +36,11 @@ ORCHESTRATOR = f"""あなたは引合書整理エージェントです。1 案�
 1. list_documents で書類を知り、report_progress（読み込み）を呼ぶ
 2. .eml があれば expand_eml で添付を展開する
 3. report_progress（抽出）のあと、未読込の書類（スキップを除く）すべてを
-   extract_documents に 1 回で渡す
-4. report_progress（検証）のあと、validate を呼ぶ
+   extract_documents に 1 回で渡す。.eml も渡す（本文に書かれた品目も抽出するため。
+   expand_eml のあとも .eml は未読込のまま）
+4. report_progress（検証）のあと、validate を呼ぶ。
+   report_progress の rows・warn・check は、直前の validate の結果（判定の warn と check の数、
+   行の数）から数える。自分で推し量らない
 5. 未解消（open_count）が 1 件以上あり、自己修正が 2 巡に達していなければ、
    report_progress（自己修正）、refine_once、validate の順に呼ぶ。
    2 巡までくり返す（3 巡目は REFINE_LIMIT で拒まれる）
@@ -53,8 +56,17 @@ EXTRACTOR = f"""あなたは抽出サブエージェントです。担当の書�
 
 {COLUMNS}
 
+担当の書類の情報（doc_id・file_name・kind・pages・sheets）は依頼に書いてある。
+- kind が eml のときは、依頼の body_lines（メールの本文。行番号つき）から、
+  本文に書かれた品目を抽出する。
+  ファイルを読むツールは使わない。本文に品目が無ければ save_rows は呼ばない
+- 依頼に parent があるとき（.eml の添付）は、parent.body_lines（親のメールの本文）も読む。
+  納期など、添付に無く本文に書かれた値は本文から取り、
+  引用元を parent.doc_id と「本文 {{n}} 行目」にする
+
 手順:
-1. .xlsx は read_xlsx で全セルを読む。PDF は read_pdf_text で 10 ページずつ読み、
+1. .xlsx は read_xlsx で全セルを読む。
+   PDF は read_pdf_text で 10 ページずつ（pages を見て最後のページまで）読み、
    char_count が少ない（文字の無い）ページだけ read_pdf_page_image で画像を読む
 2. 品目行ごとに、11 項目（desc, std, grade, od, wt, len, end, qty, unit, deliv, rem）の
    {{value, sources: [{{doc_id, location, text, page}}], unreadable, inch_original}} を作る。

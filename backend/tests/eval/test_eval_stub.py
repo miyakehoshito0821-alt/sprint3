@@ -78,15 +78,35 @@ async def orchestrate(llm: Llm) -> None:
     await llm.say(f"終わりました: {json.dumps(finished, ensure_ascii=False)}")
 
 
+def deliv_in_body(payload: dict[str, Any]) -> dict[str, Any] | None:
+    """親のメールの本文に「受注後 n 週」があれば、その値と引用元（ADR-009）。"""
+    parent = payload.get("parent")
+    for line in (parent or {}).get("body_lines", []):
+        if "受注後" in line["text"] and "週" in line["text"]:
+            weeks = "".join(
+                c for c in line["text"].split("受注後")[1].split("週")[0] if c.isdigit()
+            )
+            source = {
+                "doc_id": parent["doc_id"],
+                "location": f"本文 {line['line']} 行目",
+                "text": line["text"],
+            }
+            return {"value": f"ARO {weeks} weeks", "sources": [source]}
+    return None
+
+
 async def extract(llm: Llm, payload: dict[str, Any]) -> None:
-    """.xlsx は 5 行目からの表を 13 列として読み、50 行ずつ保存する。PDF は読むだけ。"""
+    """.xlsx は 5 行目からの表を 13 列として読み、50 行ずつ保存する。PDF は読むだけ。
+
+    .eml は本文から読む（このスタブの本文には品目が無い）。添付は親の本文の納期を使う。
+    """
     doc_id = payload["doc_id"]
-    cells = await llm.call("read_xlsx", {"doc_id": doc_id})
-    if "error" in cells:
-        pages = await llm.call("read_pdf_text", {"doc_id": doc_id, "page_from": 1, "page_to": 1})
+    if payload["kind"] == "pdf":
+        pages = await llm.call("read_pdf_text", {"doc_id": doc_id, "page_from": 1, "page_to": 10})
         if "error" in pages:
             return  # 開けない書類。ハーネスが止める
-    else:
+    elif payload["kind"] == "xlsx":
+        cells = await llm.call("read_xlsx", {"doc_id": doc_id})
         rows: dict[int, dict[str, Any]] = {}
         for cell in cells["cells"]:
             column, number = cell["address"][0], int(cell["address"][1:])
@@ -98,6 +118,10 @@ async def extract(llm: Llm, payload: dict[str, Any]) -> None:
                 "value": cell["value"].replace("/", "-") if name == "deliv" else cell["value"],
                 "sources": [{"doc_id": doc_id, "location": location, "text": cell["value"]}],
             }
+        body = deliv_in_body(payload)
+        for items in rows.values():
+            if body is not None and "deliv" not in items:
+                items["deliv"] = body
         ordered = [{"row_key": str(n), "items": items} for n, items in sorted(rows.items())]
         for start in range(0, len(ordered), 50):
             saved = await llm.call(
@@ -239,6 +263,31 @@ def test_tc040_tc041_tc070_tc071_tc105_a_normal_run_with_refinement(
     } <= kinds  # N-09（TC-105）
     # 抽出は書類 2 つ。再読は、未解消の項目の引用元がすべて Excel なので 1 巡に 1 つ
     assert sum(r["kind"] == "subagent_started" for r in trace) == 2 + 2
+
+
+def test_tc147_an_eml_case_reads_the_body_and_finishes(
+    make_client: Callable[..., TestClient], engine: Engine
+) -> None:
+    """Checkpoint C のサンプル 04 の不合格（.eml が読込済にならず失敗）を再現しない（ADR-009）。"""
+    client = make_client(ag01(NORMAL))
+    case_id, run_id = run_case(client, "メール", [SAMPLES / "04" / "RFQ_N-GasPlant.eml"])
+
+    detail = finished(client, case_id)
+
+    assert detail["case"]["status"] == "確認中", detail["current_run"]
+    states = {d["file_name"]: d["read_status"] for d in detail["documents"]}
+    assert states == {
+        "RFQ_N-GasPlant.eml": "読込済",
+        "ItemList_N.xlsx": "読込済",
+        "Drawing_Notes.docx": "スキップ",
+    }
+    delivs = scalar(
+        engine,
+        "SELECT string_agg(DISTINCT f.value, ',') FROM line_fields f JOIN item_lines l"
+        " ON l.id = f.item_line_id WHERE l.run_id = :r AND f.field_name = 'deliv'",
+        r=run_id,
+    )
+    assert delivs == "ARO 10 weeks"
 
 
 def test_tc026_tc116_a_case_without_items_ends_as_no_items(

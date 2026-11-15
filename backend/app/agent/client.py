@@ -142,9 +142,25 @@ def trace_hooks(trace: TraceWriter) -> Hooks:
             )
         return {}
 
+    async def failed(
+        hook_input: HookInput, tool_use_id: str | None, context: HookContext
+    ) -> HookJSONOutput:
+        # エラーを返した呼び出しは PostToolUse ではなくこちらで知らされる（N-09、ADR-009）
+        if hook_input["hook_event_name"] == "PostToolUseFailure":
+            trace.write(
+                "tool_result",
+                tool=hook_input["tool_name"],
+                input=hook_input["tool_input"],
+                is_error=True,
+                error=hook_input["error"],
+                tool_use_id=tool_use_id,
+            )
+        return {}
+
     return {
         "PreToolUse": [HookMatcher(matcher=None, hooks=[before])],
         "PostToolUse": [HookMatcher(matcher=None, hooks=[after])],
+        "PostToolUseFailure": [HookMatcher(matcher=None, hooks=[failed])],
     }
 
 

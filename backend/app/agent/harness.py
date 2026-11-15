@@ -15,6 +15,8 @@ from sqlalchemy.orm import Session
 from app.agent.control import RunControl
 from app.agent.guardrails import refine_allowed
 from app.agent.tools.context import RunContext, ToolError, document_in_run
+from app.agent.tools.documents import list_documents
+from app.agent.tools.eml import body_lines
 from app.agent.tools.workspace import load_lines
 from app.agent.trace import TraceWriter
 from app.db.models import ItemLine, Run, RunDocument
@@ -72,11 +74,42 @@ class Harness:
                         "INVALID_ARGUMENT", f"{document.file_name} は {status} です（未読込だけ）"
                     )
 
+    def _extract_payloads(self, doc_ids: list[str]) -> dict[str, dict[str, Any]]:
+        """抽出サブエージェントへの入力（ADR-009）。
+
+        書類の形式・ページ数・シート名と、.eml の本文（.eml の添付なら親の本文）。
+        """
+        listed = {d["doc_id"]: d for d in list_documents(self.ctx)}
+        bodies: dict[str, list[dict[str, Any]]] = {}
+
+        def body(doc_id: str) -> list[dict[str, Any]]:
+            if doc_id not in bodies:
+                bodies[doc_id] = body_lines(self.ctx, doc_id)
+            return bodies[doc_id]
+
+        payloads = {}
+        for doc_id in doc_ids:
+            doc = listed[doc_id]
+            payload: dict[str, Any] = {
+                key: doc[key] for key in ("doc_id", "file_name", "kind", "pages", "sheets")
+            }
+            if doc["kind"] == "eml":
+                payload["body_lines"] = body(doc_id)
+            parent = listed.get(doc["parent_doc_id"] or "")
+            if parent is not None and parent["kind"] == "eml":
+                payload["parent"] = {
+                    "doc_id": parent["doc_id"],
+                    "body_lines": body(parent["doc_id"]),
+                }
+            payloads[doc_id] = payload
+        return payloads
+
     async def extract_documents(self, doc_ids: list[str]) -> dict[str, Any]:
         self._check_unread(doc_ids)
+        payloads = self._extract_payloads(doc_ids)
         for doc_id in doc_ids:  # 割り当てた時点で読込中（JOB-01 手順 3）
             self.control.start_document(doc_id)
-        await self._run_all([("extractor", doc_id, {"doc_id": doc_id}) for doc_id in doc_ids])
+        await self._run_all([("extractor", doc_id, payloads[doc_id]) for doc_id in doc_ids])
         results = []
         with Session(self.ctx.engine) as session:
             for doc_id in doc_ids:

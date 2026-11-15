@@ -5,8 +5,9 @@
 
 import uuid
 from collections import defaultdict
+from datetime import datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.db.models import Document, FieldCitation, FieldConflict, ItemLine, LineField
@@ -14,7 +15,10 @@ from app.domain.validation import FIELDS, FieldState, LineState, Source, candida
 
 
 def load_lines(session: Session, run_id: str, fill_missing: bool = True) -> list[LineState]:
-    """作業領域の品目行を No の順に読む。fill_missing なら、欠けた項目を空欄で補う。"""
+    """作業領域の品目行を、書類の並びと保存した順に読む（ADR-009）。
+
+    TOOL-09 はこの並びで No を振り直す。fill_missing なら、欠けた項目を空欄で補う。
+    """
     lines = list(
         session.scalars(
             select(ItemLine).where(ItemLine.run_id == run_id).order_by(ItemLine.line_no)
@@ -28,10 +32,9 @@ def load_lines(session: Session, run_id: str, fill_missing: bool = True) -> list
         )
     )
     field_ids = [f.id for f in fields]
-    documents = session.execute(
-        select(Document.id, Document.file_name).where(Document.case_id == lines[0].case_id)
-    ).all()
-    names = {document_id: file_name for document_id, file_name in documents}
+    documents = list(session.scalars(select(Document).where(Document.case_id == lines[0].case_id)))
+    names = {document.id: document.file_name for document in documents}
+    doc_keys = _document_keys(documents)
     citations: dict[uuid.UUID, list[Source]] = defaultdict(list)
     for c in session.scalars(
         select(FieldCitation)
@@ -65,7 +68,7 @@ def load_lines(session: Session, run_id: str, fill_missing: bool = True) -> list
             reason=f.reason,
         )
     result = []
-    for line in lines:
+    for line in sorted(lines, key=lambda ln: _line_key(ln, by_line[ln.id], doc_keys)):
         states = by_line[line.id]
         if fill_missing:
             states = {name: states.get(name) or FieldState(value=None) for name in FIELDS}
@@ -81,6 +84,46 @@ def load_lines(session: Session, run_id: str, fill_missing: bool = True) -> list
             )
         )
     return result
+
+
+DocKey = tuple[datetime, str, int, datetime, str]
+
+
+def _document_keys(documents: list[Document]) -> dict[str, DocKey]:
+    """書類の並び: 最上位の書類の登録順（添付は親の .eml の位置）→ 添付の並び（ADR-009）。"""
+    by_id = {document.id: document for document in documents}
+    keys: dict[str, DocKey] = {}
+    for document in documents:
+        top = by_id.get(document.parent_document_id) if document.parent_document_id else None
+        top = top or document
+        keys[str(document.id)] = (
+            top.created_at,
+            str(top.id),
+            0 if top is document else 1,
+            document.created_at,
+            str(document.id),
+        )
+    return keys
+
+
+def _line_key(
+    line: ItemLine, fields: dict[str, FieldState], doc_keys: dict[str, DocKey]
+) -> tuple[int, tuple[DocKey, ...], int]:
+    """品目行の並び: 書類の並び → その書類の中で保存した順（line_no）。
+
+    まとめた行（抽出した書類が無い）は、引用元の書類のうち最も先の書類の位置。手で追加した行は末尾。
+    """
+    if line.source_document_id is not None and str(line.source_document_id) in doc_keys:
+        return 0, (doc_keys[str(line.source_document_id)],), line.line_no
+    cited = [
+        doc_keys[s.document_id]
+        for f in fields.values()
+        for s in f.sources
+        if s.document_id in doc_keys
+    ]
+    if cited and not line.is_manually_added:
+        return 0, (min(cited),), line.line_no
+    return 1, (), line.line_no
 
 
 def _write_sources(session: Session, field_id: uuid.UUID, sources: list[Source]) -> None:
@@ -106,7 +149,14 @@ def save_judged(session: Session, run_id: str, judged: list[LineState]) -> None:
         session.execute(delete(ItemLine).where(ItemLine.id.in_(absorbed)))
         session.flush()
     rows = {ln.id: ln for ln in session.scalars(select(ItemLine).where(ItemLine.run_id == run_id))}
-    for line in judged:  # No は小さくなる方へしか動かないので、前から 1 行ずつ振り直す
+    # 並べ替えで No は前後どちらにも動くので、いったん重ならない値に逃がしてから振り直す
+    session.execute(
+        update(ItemLine).where(ItemLine.run_id == run_id).values(line_no=ItemLine.line_no + 100000)
+    )
+    session.flush()
+    for row in rows.values():
+        session.refresh(row)
+    for line in judged:
         row = rows[uuid.UUID(line.id)]
         row.line_no = line.line_no
         row.source_document_id = (

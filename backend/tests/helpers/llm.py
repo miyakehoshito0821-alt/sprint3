@@ -21,10 +21,10 @@ from claude_agent_sdk import (
     ThinkingBlock,
     ToolUseBlock,
 )
-from claude_agent_sdk.types import PostToolUseHookInput, PreToolUseHookInput
+from claude_agent_sdk.types import PreToolUseHookInput
 
 from app.agent.client import tool_full_name
-from app.agent.stub import _run_hooks
+from app.agent.stub import _run_hooks, run_post_hooks
 
 _DONE = object()
 
@@ -63,17 +63,7 @@ class Llm:
             tool_use_id,
         )
         output = await self.runner.tools[tool].handler(args)
-        await _run_hooks(
-            self.options,
-            PostToolUseHookInput(
-                hook_event_name="PostToolUse",
-                tool_input=args,
-                tool_response=output,
-                tool_use_id=tool_use_id,
-                **common,
-            ),
-            tool_use_id,
-        )
+        await run_post_hooks(self.options, name, args, output, tool_use_id)
         text = output["content"][-1].get("text", "")
         if output.get("is_error"):
             return {"error": text}

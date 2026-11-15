@@ -38,7 +38,8 @@ def real_runner(role: str, tools: list[SdkMcpTool[Any]], payload: dict[str, Any]
 
 def _subagent_prompt(role: str, payload: dict[str, Any]) -> str:
     if role == "extractor":
-        return f"担当の書類: doc_id = {payload['doc_id']}。この書類だけを読んでください。"
+        document = json.dumps(payload, ensure_ascii=False)
+        return f"担当の書類（この書類だけを読む。body_lines・parent は .eml の本文）: {document}"
     items = json.dumps(payload["items"], ensure_ascii=False)
     return f"担当の書類: doc_id = {payload['doc_id']}。未解消の項目: {items}"
 

@@ -47,17 +47,18 @@ def is_scanned(content: bytes) -> bool:
 def page_texts(content: bytes, page_from: int, page_to: int) -> list[str] | None:
     """page_from〜page_to（1 から、両端を含む）のテキスト。開けない PDF は None。
 
-    書類のページ数を超えた範囲を指したときは空のリスト。
+    page_to が最後のページを超えたら最後のページまでに切り詰める（ADR-009）。
+    page_from が最後のページを超えたときは空のリスト。
     """
     try:
         document = pdfium.PdfDocument(content)
     except pdfium.PdfiumError:
         return None
     try:
-        if page_to > len(document):
+        if page_from > len(document):
             return []
         texts: list[str] = []
-        for index in range(page_from - 1, page_to):
+        for index in range(page_from - 1, min(page_to, len(document))):
             page = document[index]
             textpage = page.get_textpage()
             try:

@@ -22,6 +22,7 @@ from claude_agent_sdk import (
 from claude_agent_sdk.types import (
     HookEvent,
     HookInput,
+    PostToolUseFailureHookInput,
     PostToolUseHookInput,
     PreToolUseHookInput,
 )
@@ -71,6 +72,43 @@ async def _run_hooks(options: ClaudeAgentOptions, hook_input: HookInput, tool_us
             await callback(hook_input, tool_use_id, HookContext(signal=None))
 
 
+async def run_post_hooks(
+    options: ClaudeAgentOptions,
+    name: str,
+    args: dict[str, Any],
+    output: dict[str, Any],
+    tool_use_id: str,
+) -> None:
+    """本物の SDK と同じく、ツールの後のフックを呼ぶ。
+
+    エラーの結果は PostToolUseFailure、それ以外は PostToolUse で知らせる。
+    """
+    if output.get("is_error"):
+        error = " ".join(part.get("text", "") for part in output.get("content", []))
+        hook_input: HookInput = PostToolUseFailureHookInput(
+            hook_event_name="PostToolUseFailure",
+            session_id="stub",
+            transcript_path="",
+            cwd="",
+            tool_name=name,
+            tool_input=args,
+            tool_use_id=tool_use_id,
+            error=error,
+        )
+    else:
+        hook_input = PostToolUseHookInput(
+            hook_event_name="PostToolUse",
+            session_id="stub",
+            transcript_path="",
+            cwd="",
+            tool_name=name,
+            tool_input=args,
+            tool_use_id=tool_use_id,
+            tool_response=output,
+        )
+    await _run_hooks(options, hook_input, tool_use_id)
+
+
 class StubRunner:
     def __init__(self, steps: list[StubStep], tools: list[SdkMcpTool[Any]]) -> None:
         self.steps = steps
@@ -102,20 +140,7 @@ class StubRunner:
                     tool_use_id,
                 )
                 output = await self.tools[step.tool].handler(step.args)
-                await _run_hooks(
-                    options,
-                    PostToolUseHookInput(
-                        hook_event_name="PostToolUse",
-                        session_id="stub",
-                        transcript_path="",
-                        cwd="",
-                        tool_name=name,
-                        tool_input=step.args,
-                        tool_response=output,
-                        tool_use_id=tool_use_id,
-                    ),
-                    tool_use_id,
-                )
+                await run_post_hooks(options, name, step.args, output, tool_use_id)
             elif step.kind == "say":
                 yield AssistantMessage(content=[TextBlock(text=step.text)], model="stub")
             elif step.kind == "api_error":
