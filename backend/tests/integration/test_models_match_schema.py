@@ -30,7 +30,8 @@ def test_migration_can_be_rolled_back_and_applied_again() -> None:
     url = base.set(database="test_salt_pipe_migrate").render_as_string(hide_password=False)
 
     upgrade_to_head(url)
-    downgrade_one(url)
+    downgrade_one(url)  # 0003 規格表の中身（tests/integration/test_standards_seed.py）
+    downgrade_one(url)  # 0002 documents.is_scanned
     scratch = create_engine(url)
     tables = inspect(scratch).get_table_names()
     assert "documents" in tables

@@ -1,0 +1,20 @@
+# 出どころ: ASME B36.10M（溶接鋼管・継目無鋼管の寸法。API 5L・ASTM A106・ASTM A53 が参照する）の代表的な外径と STD・XS の肉厚、JIS G 3454（圧力配管用炭素鋼鋼管）の Sch40 の寸法。サンプル 5 案件（backend/tests/fixtures/samples）に出てくる組み合わせだけを手で起こした（06-data-model.md §5）。単位は mm
+standard,od_mm,wt_mm
+API 5L,88.9,5.49
+API 5L,114.3,6.02
+API 5L,168.3,7.11
+API 5L,219.1,8.18
+API 5L,273.1,9.27
+API 5L,323.9,9.53
+ASTM A106,60.3,3.91
+ASTM A106,114.3,6.02
+ASTM A106,114.3,8.56
+ASTM A106,168.3,7.11
+ASTM A106,168.3,10.97
+ASTM A53,60.3,3.91
+ASTM A53,60.3,5.54
+ASTM A53,88.9,5.49
+JIS G3454,60.5,3.9
+JIS G3454,89.1,5.5
+JIS G3454,114.3,6.0
+JIS G3454,165.2,7.1

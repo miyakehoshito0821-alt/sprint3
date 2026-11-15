@@ -301,11 +301,11 @@
 **Description:** サンプル 5 案件に出てくる外径・肉厚とグレードを、公開されている代表的な寸法表から手で起こした CSV にし、2 つ目のマイグレーションで T-06・T-16 に入れる。CSV の先頭に出どころを書く。
 
 **Acceptance criteria:**
-- [ ] サンプルに出てくる正しい寸法・グレードはすべて CSV にあり、サンプル 5 の「規格の不整合」の値は無い
-- [ ] マイグレーションで投入され、downgrade で消える
+- [x] サンプルに出てくる正しい寸法・グレードはすべて CSV にあり、サンプル 5 の「規格の不整合」の値は無い
+- [x] マイグレーションで投入され、downgrade で消える
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k standards_seed`
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/integration -k standards_seed`
 
 **Dependencies:** Task 13
 
