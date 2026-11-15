@@ -320,12 +320,12 @@
 **Description:** 単位の換算（inch・m・ft → mm、SRL・DRL は記号、それ以外の長さの表記は unparsed）と納期の正規化を、副作用の無い関数として作る。
 
 **Acceptance criteria:**
-- [ ] TC-126 の入力が期待どおりに換算される
-- [ ] SRL・DRL・固定長・`5-7m` が AC-05-4 のとおり（TC-024）
-- [ ] 「受注後 12 週」→ `ARO 12 weeks`、日付 → `YYYY-MM-DD`、それ以外は null と理由（TC-025）
+- [x] TC-126 の入力が期待どおりに換算される
+- [x] SRL・DRL・固定長・`5-7m` が AC-05-4 のとおり（TC-024 の TOOL-07 の部分。TOOL-09 で要確認を付ける部分は Task 17）
+- [x] 「受注後 12 週」→ `ARO 12 weeks`、日付 → `YYYY-MM-DD`、それ以外は null と理由（TC-025）
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/unit -k "tc024 or tc025 or tc126"`
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/unit -k "tc024 or tc025 or tc126"`
 
 **Dependencies:** Task 1
 
