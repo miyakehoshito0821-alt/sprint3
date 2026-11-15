@@ -12,7 +12,7 @@ claude_agent_sdk/types.py の ClaudeAgentOptions（tools=[] で組み込みツ�
 
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
 from claude_agent_sdk import (
     AssistantMessage,
@@ -61,6 +61,20 @@ BUILTIN_TOOLS = [
 ]
 
 Runner = Callable[..., AsyncIterator[Message]]
+
+
+class Watch(Protocol):
+    """実行の見張り（app/agent/control.py の RunControl）。止めるときは例外を投げる。"""
+
+    def check(self) -> None: ...
+
+    def add_tokens(self, tokens: int) -> None: ...
+
+    def add_cost(self, cost_usd: float) -> None: ...
+
+    def raise_pending(self) -> None: ...
+
+
 Hooks = dict[HookEvent, list[HookMatcher]]
 
 
@@ -96,6 +110,9 @@ def build_options(
         allowed_tools=[tool_full_name(t.name) for t in tools],
         hooks=dict(hooks),
         max_budget_usd=max_budget_usd,
+        # 組み込みのサブエージェントも出さない（GR-01）。
+        # サブエージェントはハーネスが起動する（ADR-008）
+        env={"CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS": "1"},
     )
 
 
@@ -146,7 +163,12 @@ async def run_agent(
     trace: TraceWriter,
     runner: Runner | None = None,
     max_budget_usd: float | None = None,
+    watch: Watch | None = None,
 ) -> AgentOutcome:
+    """watch を渡すと、応答ごとにトークンを足し、メッセージのたびに止まるべきかを確かめる。
+
+    watch が投げた例外（中止・上限・預かった停止）は、そのまま呼び出し元に上がる。
+    """
     options = build_options(
         model=model,
         tools=tools,
@@ -156,31 +178,68 @@ async def run_agent(
     )
     run = runner or query
     outcome = AgentOutcome(ok=False, failure_code="LLM_API_ERROR", detail="応答が終わらなかった")
+    counted: set[str] = set()
     try:
-        async for message in run(prompt=prompt, options=options):
-            if isinstance(message, AssistantMessage):
-                for block in message.content:
-                    if isinstance(block, TextBlock):
-                        trace.write("text", text=block.text)
-                    elif isinstance(block, ThinkingBlock):
-                        trace.write("thinking", text=block.thinking)
-            elif isinstance(message, ResultMessage):
-                trace.write(
-                    "result",
-                    subtype=message.subtype,
-                    is_error=message.is_error,
-                    usage=message.usage,
-                    cost_usd=message.total_cost_usd,
-                    api_error_status=message.api_error_status,
-                )
-                outcome = AgentOutcome(
-                    ok=not message.is_error,
-                    failure_code="LLM_API_ERROR" if message.is_error else None,
-                    detail=message.subtype if message.is_error else None,
-                    tokens_total=_tokens(message.usage),
-                    cost_usd=message.total_cost_usd,
-                )
+        stream = run(prompt=prompt, options=options)
+        try:
+            async for message in stream:
+                outcome = _observe(message, trace, watch, counted, outcome)
+        finally:
+            close = getattr(stream, "aclose", None)  # 途中で止めたときも SDK の処理を閉じる
+            if close is not None:
+                await close()
     except ClaudeSDKError as error:
         trace.write("error", error=type(error).__name__, message=str(error))
         return AgentOutcome(ok=False, failure_code="LLM_API_ERROR", detail=type(error).__name__)
+    if watch is not None:
+        watch.raise_pending()
+    return outcome
+
+
+def _observe(
+    message: Message,
+    trace: TraceWriter,
+    watch: Watch | None,
+    counted: set[str],
+    outcome: AgentOutcome,
+) -> AgentOutcome:
+    """メッセージ 1 つをトレースに書き、見張りに知らせる。"""
+    if isinstance(message, AssistantMessage):
+        if watch is not None and message.usage:
+            key = message.message_id or f"anon-{len(counted)}"
+            if key not in counted:  # 同じ応答のブロックは 1 回だけ数える
+                counted.add(key)
+                watch.add_tokens(_tokens(message.usage))
+        for block in message.content:
+            if isinstance(block, TextBlock):
+                trace.write("text", text=block.text)
+            elif isinstance(block, ThinkingBlock):
+                trace.write("thinking", text=block.thinking)
+    elif isinstance(message, ResultMessage):
+        trace.write(
+            "result",
+            subtype=message.subtype,
+            is_error=message.is_error,
+            usage=message.usage,
+            cost_usd=message.total_cost_usd,
+            api_error_status=message.api_error_status,
+        )
+        if watch is not None:
+            if not counted:  # 応答ごとの使用量が無かったときは、結果の使用量で数える
+                watch.add_tokens(_tokens(message.usage))
+            watch.add_cost(message.total_cost_usd or 0.0)
+        failure = None
+        if message.is_error or message.subtype == "error_max_budget_usd":
+            failure = (
+                "BUDGET_LIMIT" if message.subtype == "error_max_budget_usd" else "LLM_API_ERROR"
+            )
+        outcome = AgentOutcome(
+            ok=failure is None,
+            failure_code=failure,
+            detail=message.subtype if failure else None,
+            tokens_total=_tokens(message.usage),
+            cost_usd=message.total_cost_usd,
+        )
+    if watch is not None:
+        watch.check()
     return outcome

@@ -48,9 +48,12 @@ class Harness:
 
     async def _run_all(self, jobs: list[tuple[str, str, dict[str, Any]]]) -> None:
         """同時に 4 つまで動かす。1 つが止まれば、残りも止める（TaskGroup）。"""
-        async with asyncio.TaskGroup() as group:
-            for role, key, payload in jobs:
-                group.create_task(self._run(role, key, payload))
+        try:
+            async with asyncio.TaskGroup() as group:
+                for role, key, payload in jobs:
+                    group.create_task(self._run(role, key, payload))
+        except ExceptionGroup as group_error:  # 最初の停止を、包まずにそのまま上げる
+            raise group_error.exceptions[0] from None
 
     # ------------------------------------------------------------- TOOL-13
 

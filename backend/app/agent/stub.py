@@ -4,6 +4,7 @@ Claude Agent SDK との境目（client.run_agent の runner）に差し込み、
 決まった応答を返す。本物の SDK と同じく、ツールの前後で PreToolUse / PostToolUse のフックを呼ぶ。
 """
 
+import asyncio
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from typing import Any
@@ -47,6 +48,20 @@ class StubStep:
     @classmethod
     def api_error(cls, status: int) -> StubStep:
         return cls(kind="api_error", status=status)
+
+    @classmethod
+    def tokens(cls, count: int, message_id: str) -> StubStep:
+        """使用量だけを報告する応答（同じ message_id は同じ応答のブロック）。"""
+        return cls(kind="tokens", status=count, text=message_id)
+
+    @classmethod
+    def budget_exceeded(cls) -> StubStep:
+        return cls(kind="budget")
+
+    @classmethod
+    def wait(cls, seconds: float) -> StubStep:
+        """ゆっくり応答する（そのあいだ何も返さない）。"""
+        return cls(kind="wait", status=int(seconds * 1000))
 
 
 async def _run_hooks(options: ClaudeAgentOptions, hook_input: HookInput, tool_use_id: str) -> None:
@@ -106,12 +121,24 @@ class StubRunner:
             elif step.kind == "api_error":
                 yield self._result(is_error=True, status=step.status)
                 return
+            elif step.kind == "tokens":
+                yield AssistantMessage(
+                    content=[TextBlock(text="")],
+                    model="stub",
+                    usage={"input_tokens": step.status or 0, "output_tokens": 0},
+                    message_id=step.text,
+                )
+            elif step.kind == "budget":
+                yield self._result(is_error=False, status=None, subtype="error_max_budget_usd")
+                return
+            elif step.kind == "wait":
+                await asyncio.sleep((step.status or 0) / 1000)
         yield self._result(is_error=False, status=None)
 
     @staticmethod
-    def _result(*, is_error: bool, status: int | None) -> ResultMessage:
+    def _result(*, is_error: bool, status: int | None, subtype: str = "success") -> ResultMessage:
         return ResultMessage(
-            subtype="success",
+            subtype=subtype,
             duration_ms=0,
             duration_api_ms=0,
             is_error=is_error,

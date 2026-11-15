@@ -15,6 +15,7 @@ from sqlalchemy import Engine, create_engine
 
 from app.agent.guardrails import RunLimits
 from app.agent.job import AgentFn, JobRegistry
+from app.agent.orchestrator import make_ag01
 from app.agent.recovery import recover_interrupted_runs
 from app.api import auth, case_detail, cases, documents, runs
 from app.api.errors import install_error_handlers
@@ -22,11 +23,6 @@ from app.api.middleware import make_guard
 from app.config import ENV_EXAMPLE_PATH, MissingSettingsError, load_settings
 from app.db.migrate import upgrade_to_head
 from app.logging import log
-
-
-async def agent_not_connected(*_: object) -> None:
-    """AG-01 は Task 20 でつなぐ。それまでは実行を失敗（LLM_API_ERROR）にする。"""
-    raise RuntimeError("AG-01 がまだつながっていません")
 
 
 def create_app(
@@ -53,7 +49,7 @@ def create_app(
     app.state.settings = settings
     app.state.engine = engine or create_engine(settings["DATABASE_URL"], pool_pre_ping=True)
     app.state.jobs = JobRegistry()
-    app.state.agent = agent or agent_not_connected
+    app.state.agent = agent or make_ag01(settings["CLAUDE_MODEL"])
     app.state.run_limits = run_limits or RunLimits()
     install_error_handlers(app)
     app.middleware("http")(make_guard(settings["APP_ORIGIN"]))

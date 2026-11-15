@@ -93,3 +93,105 @@ def test_error_result_from_the_api_is_llm_api_error(tmp_path: Path) -> None:
 def test_run_id_has_the_t07_format() -> None:
     run_id = new_run_id(datetime(2026, 11, 13, 3, 4, 5, tzinfo=UTC))
     assert re.fullmatch(r"run_20261113_030405_[a-z0-9]{4}", run_id)
+
+
+class FakeWatch:
+    """RunControl の代わり（DB を使わない）。"""
+
+    def __init__(self, stop_after_checks: int | None = None) -> None:
+        self.tokens = 0
+        self.cost = 0.0
+        self.checks = 0
+        self.stop_after_checks = stop_after_checks
+
+    def check(self) -> None:
+        self.checks += 1
+        if self.stop_after_checks is not None and self.checks > self.stop_after_checks:
+            raise RuntimeError("CANCELLED")
+
+    def add_tokens(self, tokens: int) -> None:
+        self.tokens += tokens
+
+    def add_cost(self, cost_usd: float) -> None:
+        self.cost += cost_usd
+
+    def raise_pending(self) -> None:
+        return None
+
+
+def test_tokens_are_counted_per_response_once_and_cost_is_added(tmp_path: Path) -> None:
+    watch = FakeWatch()
+    runner = StubRunner(
+        steps=[
+            StubStep.tokens(1000, "m1"),
+            StubStep.tokens(1000, "m1"),
+            StubStep.tokens(500, "m2"),
+        ],
+        tools=[echo],
+    )
+
+    outcome = asyncio.run(
+        run_agent(
+            "go",
+            tools=[echo],
+            system_prompt="s",
+            model="m",
+            trace=TraceWriter(tmp_path / "run.jsonl"),
+            runner=runner,
+            watch=watch,
+        )
+    )
+
+    assert outcome.ok
+    assert watch.tokens == 1500  # 同じ応答（message_id）のブロックは 1 回だけ数える
+    assert watch.checks >= 3
+
+
+def test_the_watch_can_stop_the_loop_between_messages(tmp_path: Path) -> None:
+    watch = FakeWatch(stop_after_checks=1)
+    runner = StubRunner(
+        steps=[StubStep.say("1"), StubStep.say("2"), StubStep.call("echo", {"text": "x"})],
+        tools=[echo],
+    )
+    trace = TraceWriter(tmp_path / "run.jsonl")
+
+    try:
+        asyncio.run(
+            run_agent(
+                "go",
+                tools=[echo],
+                system_prompt="s",
+                model="m",
+                trace=trace,
+                runner=runner,
+                watch=watch,
+            )
+        )
+    except RuntimeError as error:
+        assert str(error) == "CANCELLED"
+    else:
+        raise AssertionError("止まらなかった")
+    assert not any(r["kind"] == "tool_call" for r in read_trace(tmp_path / "run.jsonl"))
+
+
+def test_budget_result_is_budget_limit(tmp_path: Path) -> None:
+    runner = StubRunner(steps=[StubStep.budget_exceeded()], tools=[echo])
+
+    outcome = asyncio.run(
+        run_agent(
+            "go",
+            tools=[echo],
+            system_prompt="s",
+            model="m",
+            trace=TraceWriter(tmp_path / "run.jsonl"),
+            runner=runner,
+        )
+    )
+
+    assert (outcome.ok, outcome.failure_code) == (False, "BUDGET_LIMIT")
+
+
+def test_options_turn_off_the_builtin_subagents() -> None:
+    options = build_options(model="m", tools=[echo], system_prompt="s", hooks={})
+    assert options.env.get("CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS") == "1"
+    assert "Agent" in options.disallowed_tools

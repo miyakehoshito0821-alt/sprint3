@@ -106,7 +106,11 @@ async def run_job(
     trace.write("run_started", run_id=run_id)
     failure: tuple[str, str | None, str | None] | None = None
     try:
-        await asyncio.wait_for(agent(ctx, control, trace), timeout=limits.timeout_seconds)
+        try:
+            await asyncio.wait_for(agent(ctx, control, trace), timeout=limits.timeout_seconds)
+        except Exception:
+            control.raise_pending()  # ツールの中で預かった停止があれば、それを理由にする
+            raise
     except Shutdown:
         trace.write("run_interrupted", reason="サーバーの停止")
         return

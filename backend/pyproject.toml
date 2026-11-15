@@ -58,3 +58,7 @@ disallow_untyped_calls = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "stub: 評価・スタブ（LLM を決まった応答のスタブに差し替える。every-commit）",
+    "real_api: 評価・実API（実際の Claude API。費用がかかる。利用者が手で流す）",
+]

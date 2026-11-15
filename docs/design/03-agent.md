@@ -109,6 +109,8 @@
 - TOOL-11 は段階と件数だけを書く。`refine_round` は受け取るが書かない（巡回数 T-07.refine_rounds はハーネスが数える。GR-10）
 - TOOL-12 の (iii) は、保存されている値・判定・理由が、いま TOOL-09 をかけた結果と同じこと（判定の列は既定値が ok のため、判定が付いたかどうかを列では区別できない）。ok のとき、案件の version を 1 つ上げる
 
+**SDK でのツール名（実装で明示した）**: TOOL-01 list_documents ／ TOOL-02 read_xlsx ／ TOOL-03 read_pdf_text ／ TOOL-04 read_pdf_page_image ／ TOOL-05 expand_eml ／ TOOL-06 look_up_standard ／ TOOL-07 convert_unit ／ TOOL-08 normalize_delivery ／ TOOL-09 validate ／ TOOL-10 は op ごとに save_rows（extract）・correct_item（correct）・mark_document（mark_document）の 3 つに分け、役割ごとに使える op だけを渡す ／ TOOL-11 report_progress ／ TOOL-12 finish ／ TOOL-13 extract_documents ／ TOOL-14 refine_once。トレースの tool はこの名前で記録される
+
 #### サブエージェント
 
 構成: オーケストレーター（AG-01 本体）＋ サブエージェント 2 種。サブエージェントはハーネス（このプロダクトのコード）が TOOL-13・TOOL-14 の中で、それぞれ独立したクエリとして起動する。SDK の組み込みの Agent ツールは使わない（GR-01、ADR-008）。理由: 書類ごとに文脈を分けて並行に読み、文脈の肥大化を防いで 3 分の目標（N-01）に収めるため（抽出）。自己修正では、未解消の項目の引用元の箇所だけを読む小さな文脈にするため（再読）。検証は LLM ではなく TOOL-09 で行う（R-06-5）。
