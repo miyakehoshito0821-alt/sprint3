@@ -80,9 +80,9 @@
 |----|--------|---------------------------|-----------|-----------|--------|-----------------|
 | TOOL-01 | 書類の一覧 | 読む対象を知る。完了条件 (i) の分母 | なし | `[{doc_id: str, file_name: str, kind: "xlsx" \| "pdf" \| "eml" \| "attachment_unsupported", parent_doc_id: str \| null, pages: int \| null, sheets: [str] \| null, status: "未読込" \| "読込中" \| "読込済" \| "スキップ" \| "読込失敗"}]` | read | 書類、書類の読込状態 |
 | TOOL-02 | .xlsx を読む | 品目の値とセル番地の引用元を得る（(ii)(iv)） | `{doc_id: str, sheet: str \| null, range: str \| null}`（null なら全シートの使用範囲） | `{sheets: [str], cells: [{sheet: str, address: str, value: str}]}`（値の入ったセルだけ。range は sheet と一緒に指定する）。開けないときはエラー「FILE_UNREADABLE」 | read | 原本ファイル（読み取り専用） |
-| TOOL-03 | PDF のページのテキストを読む | 品目の値とページ・該当テキストの引用元を得る | `{doc_id: str, page_from: int, page_to: int}`（1 回 10 ページまで） | `[{page: int, text: str, char_count: int}]`（ページは 1 から。char_count は空白を除いた文字数）。開けないときは「FILE_UNREADABLE」 | read | 原本ファイル（読み取り専用） |
+| TOOL-03 | PDF のページのテキストを読む | 品目の値とページ・該当テキストの引用元を得る | `{doc_id: str, page_from: int, page_to: int}`（1 回 10 ページまで） | `[{page: int, text: str, char_count: int}]`（ページは 1 から。char_count は空白を除いた文字数。page_to が最後のページを超えたら最後のページまでに切り詰める。page_from が最後のページを超えたら「INVALID_ARGUMENT」）。開けないときは「FILE_UNREADABLE」 | read | 原本ファイル（読み取り専用） |
 | TOOL-04 | PDF のページを画像にする | テキストを持たないスキャンのページを読む | `{doc_id: str, page: int}` | `{page: int, image: PNG（長辺 2000px まで）}` | read | 原本ファイル（読み取り専用） |
-| TOOL-05 | .eml を展開する | 本文と添付を読む対象にする（(i)） | `{doc_id: str}` | `{subject: str, from: str, date: str, body_lines: [{line: int, text: str}], attachments: [{doc_id: str, file_name: str, kind: str, supported: bool}]}` | write（添付を書類の一覧に足し、対応しない形式の添付を「スキップ」にする） | 書類、書類の読込状態 |
+| TOOL-05 | .eml を展開する | 本文と添付を読む対象にする（(i)） | `{doc_id: str}` | `{subject: str, from: str, date: str, body_lines: [{line: int, text: str}], attachments: [{doc_id: str, file_name: str, kind: str, supported: bool}]}` | write（添付を書類の一覧に足し、対応しない形式の添付を「スキップ」にする。.eml 自身の読込状態は変えない（未読込のまま。本文は TOOL-13 の抽出サブエージェントが読む。ADR-009）） | 書類、書類の読込状態 |
 | TOOL-06 | 規格表を引く | 自己修正で、寸法・グレードの候補が規格に合うかを確かめる | `{standard: str, od_mm: str \| null, wt_mm: str \| null, grade: str \| null}` | `{known_standard: bool, dimension_exists: bool \| null, grade_exists: bool \| null}` | read | 同梱の規格表（4 規格） |
 | TOOL-07 | 単位を換算する | 外径・肉厚・長さを mm にそろえる（R-05-2, R-05-3） | `{value: str, unit: "inch" \| "mm" \| "m" \| "ft", kind: "od" \| "wt" \| "len"}` | `{mm: str（小数第 2 位まで、四捨五入。例 `6000.00`）, original: str}`。SRL・DRL は換算せず `{mm: null, original: str, symbol: true}`。それ以外の数値でない長さの表記は `{mm: null, original: str, symbol: false, unparsed: true}`（TOOL-09 が要確認にする。R-05-3）。外径・肉厚が正の数値でないときも `unparsed: true`。unit が 4 つ以外ならエラー | なし（計算だけ） | — |
 | TOOL-08 | 納期を正規化する | 納期を `YYYY-MM-DD` か `ARO {n} weeks` にそろえる（R-05-5） | `{text: str}` | `{normalized: str \| null, reason: str}`（reason は「日付の指定」「受注後の期間の指定」。正規化できなければ null と「納期の表記を日付か受注後の週数に読み替えられません」） | なし（計算だけ） | — |
@@ -90,13 +90,14 @@
 | TOOL-10 | 結果を保存する | 抽出・自己修正・書類の読込状態を作業領域に書く（(i)(ii)(iv)） | `{op: "extract", doc_id: str, rows: [{row_key: str, items: {<11 項目の列名>: {value: str \| null, sources: [{doc_id: str, location: str, text: str, page: int \| null}], unreadable: bool, inch_original: str \| null}}}]}` ／ `{op: "correct", row_id: str, item: str, new_value: str, source: {doc_id, location, text, page}, reason: str}` ／ `{op: "mark_document", doc_id: str, status: "読込済" \| "スキップ" \| "読込失敗"}` | `{saved: int, row_ids: [str], total_rows: int}`。200 行を超えるとエラー「ROW_LIMIT」（R-05-9）。correct で source が無ければエラー「SOURCE_REQUIRED」（GR-05） | write（作業領域だけ） | 作業領域の品目行・項目・引用元・自動修正の記録、書類の読込状態 |
 | TOOL-11 | 進捗を報告する | S-03.E-13・E-14 に段階と件数を出す | `{phase: "読み込み" \| "抽出" \| "検証" \| "自己修正", docs_done: int, docs_total: int, rows: int, warn: int, check: int, refine_round: int}` | `{ok: true}` | write（実行の進捗） | 実行、進捗の通知（S-03） |
 | TOOL-12 | 完了を判定して終える | 完了条件 (i)〜(v) をプログラムで確かめ、満たせば作業領域を案件の結果にする | なし | `{ok: true, outcome: "成功" \| "品目なし", summary: {rows, warn, check, auto_fixed, refine_rounds, skipped_attachments}}` ／ `{ok: false, unmet: [{condition: "i" \| "ii" \| "iii" \| "iv" \| "v", detail: str}]}` | write（ok のときだけ、作業領域を案件の結果に移し、案件を確認中にする） | 作業領域、案件の結果（品目行・項目・判定・引用元・候補・自動修正の記録）、案件の状態、実行 |
-| TOOL-13 | 抽出を頼む | 書類ごとに抽出サブエージェントを動かし、品目行と引用元を作らせる（(i)(ii)(iv)） | `{doc_ids: [str]}`（1 つ以上。その実行で「未読込」の書類だけ） | `{results: [{doc_id: str, status: "読込済" \| "読込失敗" \| "読込中", rows_saved: int}]}`。未読込でない書類を含むと「INVALID_ARGUMENT」 | write（ハーネスが書類を読込中にし、抽出サブエージェントを最大 4 並行で起動する。サブエージェントが TOOL-10 で作業領域に書く） | 書類の読込状態、作業領域、実行（上限の合算） |
+| TOOL-13 | 抽出を頼む | 書類ごとに抽出サブエージェントを動かし、品目行と引用元を作らせる（(i)(ii)(iv)） | `{doc_ids: [str]}`（1 つ以上。その実行で「未読込」の書類だけ。.eml も渡す） | `{results: [{doc_id: str, status: "読込済" \| "読込失敗" \| "読込中", rows_saved: int}]}`。未読込でない書類を含むと「INVALID_ARGUMENT」 | write（ハーネスが書類を読込中にし、抽出サブエージェントを最大 4 並行で起動する。サブエージェントが TOOL-10 で作業領域に書く） | 書類の読込状態、作業領域、実行（上限の合算） |
 | TOOL-14 | 自己修正の 1 巡を頼む | 未解消の項目を、再読サブエージェントに原本を読み直させて直す（(v)） | なし（未解消の項目の一覧はハーネスが作業領域から作る） | `{round: int, corrected: int, unchanged: int}`。3 巡目は「REFINE_LIMIT」 | write（ハーネスが巡回数 T-07.refine_rounds を 1 増やし、引用元の書類ごとに再読サブエージェントを最大 4 並行で起動する。サブエージェントが TOOL-10 `correct` で書く） | 作業領域、実行（巡回数・上限の合算） |
 
 **TOOL-09 の決まり（R-06-1・R-06-7 の細部。実装で明示した）**
 
 - 規格・グレードは、前後と連続の空白、大文字・小文字の違いを無視して比べる。外径・肉厚・長さ・数量は数値として比べる（168.3 と 168.30 は同じ）
-- まとめるのは、4 つ（規格・グレード・外径・肉厚）がすべて埋まり、別々の書類から 1 行ずつ出た行だけ。同じ書類に同じ 4 つの行が 2 つ以上あるときは、どれもまとめず (e) にする。まとめた行は、No の小さい行に残りをまとめ、No を詰めて振り直す
+- まとめるのは、4 つ（規格・グレード・外径・肉厚）がすべて埋まり、別々の書類から 1 行ずつ出た行だけ。同じ書類に同じ 4 つの行が 2 つ以上あるときは、どれもまとめず (e) にする
+- エージェントの実行中の TOOL-09 は、まとめる前に行を「最上位の書類の登録順（添付は親の .eml の位置）→ 添付の並び → その書類の中で保存した行の順」に並べ、No を 1 から振り直す。保存した時刻（並行するサブエージェントのどちらが先か）では決めない。まとめた行は、まとめた行のうちこの並びで最も先の行の位置に置く（ADR-009）。手で追加した行は、これまでどおり末尾に付く（R-13-1）
 - まとめるとき、片方の書類にだけ値がある項目はその値を使う（値が無いのは食い違いとしない）。値が違う項目だけが (d)
 - (e) の要確認は、重複したどの行にも、外径と肉厚の 2 項目に付ける（モック #S-04 の 9 行目）。理由の {n} は、同じ内容のほかの行のうち最も小さい No
 - 1 つの項目に複数の規則が当たるときは、警告を要確認より優先し、同じ重さなら d → 判読できない → a → b → c → f → 換算できない長さ → e の順で先のもの
@@ -106,6 +107,7 @@
 - TOOL-09 のまとめと判定は、いつも作業領域の全行にかける（まとめは行をまたぐため）。`row_ids` は返す結果を絞るだけ。(d) の候補は、ファイル名・位置・値の順に並べる（T-12 は並びを持たないため）
 - TOOL-10 `correct` は、最初の修正の前の値を auto_fixed_from に残し、新しい引用元を先頭に足す（前の引用元も残す）。判読できなかった印は外す。その実行の品目行でない row_id は「INVALID_ARGUMENT」
 - TOOL-10 `mark_document` は、T-08 の状態遷移の表（06-data-model.md）にある遷移だけを起こす（読込中 → 読込済・読込失敗）。表に無い遷移（未読込から直接、スキップへ）は「INVALID_ARGUMENT」。スキップは TOOL-05 が添付を足すときだけ
+- オーケストレーターは、TOOL-11 の件数（行・警告・要確認）を、直前の TOOL-09 の結果（open_count と判定）から数えて報告する（自分で数えない）
 - TOOL-11 は段階と件数だけを書く。`refine_round` は受け取るが書かない（巡回数 T-07.refine_rounds はハーネスが数える。GR-10）
 - TOOL-12 の (iii) は、保存されている値・判定・理由が、いま TOOL-09 をかけた結果と同じこと（判定の列は既定値が ok のため、判定が付いたかどうかを列では区別できない）。ok のとき、案件の version を 1 つ上げる
 
@@ -117,7 +119,7 @@
 
 | サブエージェント | 責務 | インプット | アウトプット（＝完了条件） | 使えるツール（上の部分集合） |
 |----------------|------|-----------|------------------------|---------------------------|
-| 抽出サブエージェント | 書類 1 つを読み、品目行・11 項目の値・引用元を作る。TOOL-13 の中でハーネスが書類 1 つに 1 つずつ起動し、1 回の実行で同時に 4 つまで。5 つ目以降は空いた順に割り当てる | 担当する書類の `doc_id`、Item List の 13 列の定義と表記ルール（R-05-1〜R-05-5）、しないこと 5 点 | その書類について TOOL-10 `extract` が成功し、TOOL-10 `mark_document`（読込済）が書かれている。品目が無い書類は 0 行で読込済 | TOOL-02, TOOL-03, TOOL-04, TOOL-07, TOOL-08, TOOL-10（`extract` と `mark_document` だけ） |
+| 抽出サブエージェント | 書類 1 つを読み、品目行・11 項目の値・引用元を作る。TOOL-13 の中でハーネスが書類 1 つに 1 つずつ起動し、1 回の実行で同時に 4 つまで。5 つ目以降は空いた順に割り当てる | 担当する書類の `doc_id`・file_name・kind・pages（PDF のページ数）・sheets（.xlsx のシート名）（TOOL-01 と同じ値）、担当が .eml ならその本文（行番号つき）、担当が .eml の添付なら親の .eml の doc_id と本文（行番号つき）、Item List の 13 列の定義と表記ルール（R-05-1〜R-05-5）、しないこと 5 点。本文から取った値の引用元は、その .eml の doc_id と「本文 {n} 行目」（ADR-009） | その書類について TOOL-10 `extract` が成功し、TOOL-10 `mark_document`（読込済）が書かれている。品目が無い書類は 0 行で読込済 | TOOL-02, TOOL-03, TOOL-04, TOOL-07, TOOL-08, TOOL-10（`extract` と `mark_document` だけ） |
 | 再読サブエージェント | 自己修正の 1 巡で、未解消の項目の引用元の箇所だけを読み直し、原本に該当箇所を見つけたときだけ値を直す（GR-05）。TOOL-14 の中でハーネスが、未解消の項目を引用元の書類ごとにまとめて 1 つずつ起動し、同時に 4 つまで | 担当する書類の未解消の項目の一覧（row_id・項目・値・判定の理由・引用元） | 渡された全項目について、TOOL-10 `correct` を書いたか、直さない（原本に根拠が無い）と判断したかのどちらかが決まっている | TOOL-02, TOOL-03, TOOL-04, TOOL-06, TOOL-07, TOOL-08, TOOL-10（`correct` だけ） |
 
 オーケストレーターが使えるツール: TOOL-01, TOOL-05, TOOL-09, TOOL-10（`mark_document` だけ）, TOOL-11, TOOL-12, TOOL-13, TOOL-14。
@@ -129,8 +131,8 @@
 | # | Input | 判断 | ツール実行 | 観察 / Output |
 |---|-------|------|-----------|--------------|
 | 1 | 実行の開始（書類 4: .eml・.pdf・スキャン .pdf・.xlsx） | 何を読むか知る | TOOL-01, TOOL-11（読み込み） | 書類 4、うち .eml 1 |
-| 2 | .eml がある | 添付を展開する | TOOL-05 | 添付 .xlsx（対応）と .docx（対応しない → スキップ）。書類の一覧が 5 に |
-| 3 | 対応する書類 4 つ | 書類ごとに抽出を任せる（同時に 4 まで） | TOOL-13（4 書類。中で抽出サブエージェント ×4 が TOOL-02 / TOOL-03 → テキストが無いページだけ TOOL-04 → TOOL-07, TOOL-08 → TOOL-10） | 品目 10 行、各項目に引用元。スキャンのかすれ 1 箇所は unreadable |
+| 2 | .eml がある | 添付を展開する | TOOL-05 | 添付 .xlsx（対応）と .docx（対応しない → スキップ）。書類の一覧が 6 に（.eml は未読込のまま） |
+| 3 | 未読込の書類 5 つ（.eml を含む） | 書類ごとに抽出を任せる（同時に 4 まで） | TOOL-13（5 書類。.eml の担当は本文から、添付の担当は親の本文も見て。中で抽出サブエージェント ×4 が TOOL-02 / TOOL-03 → テキストが無いページだけ TOOL-04 → TOOL-07, TOOL-08 → TOOL-10） | 品目 10 行、各項目に引用元。スキャンのかすれ 1 箇所は unreadable |
 | 4 | 抽出が終わった | 判定を付ける | TOOL-11（検証）, TOOL-09 | 警告 5・要確認 4（未解消 9）。書類どうしの数量の食い違い 1 件は候補つきで空欄 |
 | 5 | 未解消 9 > 0、自己修正 0 巡 | 自己修正の 1 巡目に入る | TOOL-11（自己修正）, TOOL-14（中で再読サブエージェントが TOOL-02 / TOOL-03 / TOOL-04 / TOOL-06 → 根拠があれば TOOL-10 `correct`） | グレードの読み違い 1 件を自動修正 |
 | 6 | 1 巡目が終わった | 判定し直す | TOOL-09 | 未解消 8 |
@@ -189,6 +191,6 @@
 | 何を | どこに (T-) | 保持 | 由来 |
 |------|------------|------|------|
 | 実行（run_id・状態・段階・件数・開始・終了・結果・失敗の理由・自己修正の巡回数・ツール呼び出し数・トークンの累計） | T-07 runs | 案件を削除するまで（R-15-2） | F-08, F-14, N-09 |
-| ステップごとのトレース（ツールの名前・引数・戻り値、API が返す思考の要約、ツール呼び出しのあいだのテキスト、サブエージェントの開始と終了） | `backend/traces/{run_id}.jsonl`（1 行 1 件。置き場所は L4 インフラ・実行環境で決める） | 案件を削除するまで（R-15-2） | F-14, N-09 |
+| ステップごとのトレース（ツールの名前・引数・戻り値（エラーを返した呼び出しの戻り値も。SDK の PostToolUseFailure の通知でも書く）、API が返す思考の要約、ツール呼び出しのあいだのテキスト、サブエージェントの開始と終了） | `backend/traces/{run_id}.jsonl`（1 行 1 件。置き場所は L4 インフラ・実行環境で決める） | 案件を削除するまで（R-15-2） | F-14, N-09 |
 | 作業領域（実行中の品目行・項目・判定・引用元・候補・自動修正の記録） | T-09〜T-12（run_id で実行に属する） | 実行が終わるまで。成功なら案件の結果に移し、失敗なら捨てる（R-08-2） | F-05〜F-07 |
 | 実行ごとの書類の読込状態 | T-08 run_documents | 案件を削除するまで（失敗した実行のものも残し、S-03.E-23 に出す。ADR-005） | 完了条件 (i)、S-03.E-23 |

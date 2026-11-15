@@ -459,6 +459,26 @@
 
 **Estimated scope:** S
 
+### Task 21b: 評価・実API の不合格への対応（ADR-009）
+
+**Description:** Checkpoint C の評価・実API で見つかった問題を、ADR-009 のとおり直す。.eml は TOOL-05 のあとも未読込のままにして TOOL-13 で本文を抽出する。添付の抽出サブエージェントには親の .eml の doc_id と本文を渡す。TOOL-09 は No を書類の登録順と保存した順で決める。TOOL-03 はページ数を超えた page_to を切り詰める。抽出への入力に file_name・kind・pages・sheets を足す。トレースに PostToolUseFailure も書く。オーケストレーターのプロンプトに、進捗の件数を TOOL-09 の結果から数えることを書く。
+
+**Acceptance criteria:**
+- [ ] TC-147〜TC-150 が通る
+- [ ] 評価・スタブがすべて通る（.eml の手順の変更を含む）
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc147 or tc148 or tc149 or tc150" && docker compose exec backend uv run pytest tests/eval -m stub`
+- [ ] Manual check（利用者が流す。Checkpoint C で）: `docker compose exec backend uv run pytest tests/eval -m real_api -s` を流し直し、結果を記録する
+
+**Dependencies:** Task 21
+
+**Design references:** ADR-009、TOOL-03, TOOL-05, TOOL-09, TOOL-13、抽出サブエージェント、R-03-5, R-06-7, N-09、TC-147〜TC-150
+
+**Files likely touched:** `backend/app/agent/tools/readers.py`, `backend/app/agent/tools/workspace.py`, `backend/app/domain/validation.py`, `backend/app/agent/harness.py`, `backend/app/agent/orchestrator.py`, `backend/app/agent/prompts.py`, `backend/app/agent/client.py`, `backend/tests/integration/test_adr009.py`, `backend/tests/eval/test_eval_stub.py`
+
+**Estimated scope:** M
+
 ### Task 22: S-03 実行の欄（実行・進捗・中止・失敗・履歴）
 
 **Description:** S-03 の実行カード（実行・再実行の確認ダイアログ・2 秒ごとの進捗・中止・失敗の理由の文言・結果の件数・確認へ進む）、実行の履歴（run_id と時刻）、書類の読込状態（E-23）を作る。進捗はスクリーンリーダーが読み上げる領域にする。
@@ -749,6 +769,6 @@
 **Estimated scope:** S
 
 ### Checkpoint E: 完了
-- [ ] TC-001〜TC-146 がすべて Pass（手で流すものは結果を記録）
+- [ ] TC-001〜TC-150 がすべて Pass（手で流すものは結果を記録）
 - [ ] every-commit の検査がすべて通る
 - [ ] 利用者のレビュー
