@@ -1098,7 +1098,7 @@ PATCH /api/v1/cases/9a1e…/items/41c2…/fields/wt
 
 1. Claude Agent SDK を 03-agent.md Part 2 の設定（GR-01〜GR-11）で用意し、AG-01 を `claude-sonnet-5-5` で動かす。対象の case_id と run_id はハーネスが持ち、ツールに渡す（GR-02）
 2. トレース `backend/traces/{run_id}.jsonl` を開き、ツールの呼び出しの前後・思考の要約・ツール呼び出しのあいだのテキスト・サブエージェントの開始と終了を 1 行ずつ書く（N-09, R-14-2）
-3. 抽出サブエージェントに書類を割り当てるとき、その書類の T-08 を読込中にする。TOOL-02 / TOOL-03 / TOOL-04 が FILE_UNREADABLE を返したら、その書類の T-08 を読込失敗にしてから手順 6 で止める（ADR-005）。ツールの呼び出しのたびに T-07.tool_calls を、LLM の応答のたびに T-07.tokens_total を足す。上限（300 回、200 万、10 分、$20）に達したら止める（GR-06〜GR-09）。中止の要求（API-13）があれば止める
+3. サブエージェントは、オーケストレーターの TOOL-13（抽出）・TOOL-14（自己修正の 1 巡）の中で、ハーネスが独立したクエリとして起動する（組み込みの Agent ツールは使わない。GR-01、ADR-008）。抽出・再読とも同時に 4 つまで（GR-11）、TOOL-14 は 2 回まで（3 回目は REFINE_LIMIT。GR-10）。抽出サブエージェントに書類を割り当てるとき、その書類の T-08 を読込中にする。サブエージェントの中のツール呼び出し・トークン・時間・費用も、下の上限に合算し、同じトレースに書く。TOOL-02 / TOOL-03 / TOOL-04 が FILE_UNREADABLE を返したら、その書類の T-08 を読込失敗にしてから手順 6 で止める（ADR-005）。ツールの呼び出しのたびに T-07.tool_calls を、LLM の応答のたびに T-07.tokens_total を足す。上限（300 回、200 万、10 分、$20）に達したら止める（GR-06〜GR-09）。中止の要求（API-13）があれば止める
 4. TOOL-11 の呼び出しで T-07 の phase と件数を書く（API-12 がこれを読む）
 5. TOOL-12 が ok を返したら、1 つのトランザクションで: T-07 を成功か品目なしにし、finished_at・件数を書く → T-03.current_run_id を付け替え、status を確認中、needs_rerun を false、version を 1 増やす → 前の current_run_id の T-09〜T-12 の行を消す（T-07・T-08 は残す。R-08-3、ADR-005）
 6. 止まったとき（FILE_UNREADABLE、ROW_LIMIT、LLM_API_ERROR、TIMEOUT、TOOL_CALL_LIMIT、TOKEN_LIMIT、BUDGET_LIMIT、CANCELLED）は、1 つのトランザクションで: T-07 を失敗にし、failure_code・failure_detail・finished_at を書く → その実行の T-09〜T-12 の行を消す（T-08 は残す。R-08-2、ADR-005）→ T-03.status を失敗にし、version を 1 増やす（current_run_id は変えない）。トレースは残す（R-14-4）

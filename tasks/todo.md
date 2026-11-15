@@ -419,19 +419,20 @@
 
 ### Task 20: AG-01 の組み立てとガードレール（評価・スタブ EVAL-06〜12）
 
-**Description:** オーケストレーターと抽出サブエージェント（4 並行）・再読サブエージェント（自己修正 2 巡まで）を SDK でつなぎ、ツールの部分集合・プロンプト（しないこと 5 点、13 列の定義）・上限（GR-06〜GR-11）・トレースの全項目（思考の要約、ツール呼び出しのあいだのテキスト、サブエージェントの開始と終了）を入れる。評価・スタブを作る。
+**Description:** オーケストレーターを SDK でつなぎ、抽出サブエージェント（4 並行）・再読サブエージェント（自己修正 2 巡まで）はハーネスが TOOL-13・TOOL-14 の中で独立したクエリとして起動する（組み込みの Agent ツールは使わない。ADR-008）。ツールの部分集合・プロンプト（しないこと 5 点、13 列の定義）・上限（GR-06〜GR-11）・トレースの全項目（思考の要約、ツール呼び出しのあいだのテキスト、サブエージェントの開始と終了）を入れる。評価・スタブを作る。
 
 **Acceptance criteria:**
 - [ ] EVAL-06〜EVAL-12 が期待どおりに終わる（TC-026, TC-027, TC-043, TC-045, TC-048, TC-096, TC-116〜TC-122）
 - [ ] 自己修正の印・修正前後・理由が残り、2 巡で解消しない項目は残る（TC-040, TC-041）。上限の見張りが境目で効く（TC-132）
+- [ ] TOOL-13 が同時 4 つまで・未読込の書類だけを受け付け、TOOL-14 の 3 回目が REFINE_LIMIT になる（TC-145, TC-146）
 - [ ] トレースが 1 実行 1 ファイルで、呼び出しの件数が実際と一致し、中止した実行にも残る（TC-070〜TC-072, TC-105）
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/eval -m stub && docker compose exec backend uv run pytest tests/unit -k tc132`
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/eval -m stub && docker compose exec backend uv run pytest tests/unit -k "tc132 or tc145 or tc146"`
 
 **Dependencies:** Task 19, Task 16
 
-**Design references:** AG-01（03-agent.md Part 1・Part 2 全体）、F-05, F-07, F-14、GR-01〜GR-11、EVAL-06〜EVAL-12、R-05-8, R-05-9, R-07-1〜R-07-5, R-08-8、N-09
+**Design references:** AG-01（03-agent.md Part 1・Part 2 全体、TOOL-13・TOOL-14）、ADR-008、F-05, F-07, F-14、GR-01〜GR-11、EVAL-06〜EVAL-12、R-05-8, R-05-9, R-07-1〜R-07-5, R-08-8、N-09
 
 **Files likely touched:** `backend/app/agent/orchestrator.py`, `backend/app/agent/subagents.py`, `backend/app/agent/prompts.py`, `backend/app/agent/guardrails.py`, `backend/tests/eval/test_eval_stub.py`
 
@@ -748,6 +749,6 @@
 **Estimated scope:** S
 
 ### Checkpoint E: 完了
-- [ ] TC-001〜TC-144 がすべて Pass（手で流すものは結果を記録）
+- [ ] TC-001〜TC-146 がすべて Pass（手で流すものは結果を記録）
 - [ ] every-commit の検査がすべて通る
 - [ ] 利用者のレビュー

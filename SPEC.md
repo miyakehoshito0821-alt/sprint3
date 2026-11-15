@@ -23,7 +23,7 @@
 | [06-data-model.md](docs/design/06-data-model.md) | テーブル・カラム・制約・状態遷移・初期データ・削除 | T- |
 | [07-api-ipo.md](docs/design/07-api-ipo.md) | 操作の Input / Process / Output、エラーコード、背景の処理 | API-, JOB-, E-…（コード） |
 | [08-infrastructure.md](docs/design/08-infrastructure.md) | コンテナ構成・ネットワーク・設定名・起動と更新・疎通確認 | ENV- |
-| [09-verification.md](docs/design/09-verification.md) | テストケース TC-001〜TC-144、レベル、テストデータ、一致率の数え方 | TC- |
+| [09-verification.md](docs/design/09-verification.md) | テストケース TC-001〜TC-146、レベル、テストデータ、一致率の数え方 | TC- |
 | [docs/decisions/](docs/decisions/) | ADR-001〜ADR-005 | ADR- |
 
 実装中に設計と食い違う・設計に無いことが要ると分かったら、コードより先に `/bootcamp-design` で設計書と ADR を直す（手戻りとして記録する）。
@@ -165,7 +165,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
 
 ## Testing Strategy
 
-- **正は 09-verification.md**。TC-001〜TC-144 を、書かれたレベル（単体・結合・評価スタブ・評価実API・部品・E2E・見た目の一致）でそのまま作る。テストの名前に TC- を入れる（例 `test_tc007_due_date_monday_to_thursday`、Playwright は `test("TC-144 J-01 の端から端まで", …)`）
+- **正は 09-verification.md**。TC-001〜TC-146 を、書かれたレベル（単体・結合・評価スタブ・評価実API・部品・E2E・見た目の一致）でそのまま作る。テストの名前に TC- を入れる（例 `test_tc007_due_date_monday_to_thursday`、Playwright は `test("TC-144 J-01 の端から端まで", …)`）
 - LLM は、単体・結合・評価スタブでは Claude Agent SDK との境目でスタブに差し替える（09 冒頭）。実 API を呼ぶテストは `real_api` の印を付け、every-commit には入れない
 - 結合テストは Docker Compose の db に作るテスト専用データベース `test_salt_pipe` を使い、テストのたびにマイグレーションと初期データを当て直す（09 冒頭）
 - 見た目の一致（TC-139〜TC-143）は Playwright でモックと実装の両方を 1280 / 1920 で撮り、差分を人が見る
@@ -195,7 +195,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
 
 ## Success Criteria
 
-- 09-verification.md の TC-001〜TC-144 がすべて、指定のレベルで Pass する（評価・実API と E2E・見た目の一致は手で流して結果を記録する）
+- 09-verification.md の TC-001〜TC-146 がすべて、指定のレベルで Pass する（評価・実API と E2E・見た目の一致は手で流して結果を記録する）
 - 特に: N-01（各サンプル 3 分以内、TC-097）、N-05（一致率 90% 以上、TC-101）、N-06（引用元 100%、TC-102）、N-08（Claude API 以外への送り先 0 件、TC-104）、N-11（確定前に出力しない、TC-107）、N-12（削除後に記録・原本・トレースが 0 件、TC-108）
 - 08-infrastructure.md §8 の疎通確認 5 項目がすべて期待どおり
 - README.md のトレーサビリティ表のどの行も、コードとテストまでたどれる
