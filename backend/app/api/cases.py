@@ -1,21 +1,23 @@
-"""F-02 案件の登録と変更（API-05, API-08）、CaseSummary（07-api-ipo.md 共通の型）。"""
+"""F-02 案件の登録と変更（API-05, API-08）、F-15 案件の削除（API-07）、CaseSummary。"""
 
 import re
 import uuid
 from datetime import UTC, date, datetime
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import AuthUser, Db
 from app.api.errors import ApiError
+from app.config import resolve_from_root
 from app.db.history import record_case_history
-from app.db.models import Case, CaseVersion, ItemLine
+from app.db.models import Case, CaseVersion, Document, ItemLine, Run
 from app.domain.case_metrics import deadline_badge, elapsed_minutes, to_jst_date, today_jst
 from app.domain.due_date import compute_due_date
+from app.storage.documents import delete_case_directory, delete_document
 
 router = APIRouter(prefix="/api/v1/cases")
 
@@ -237,3 +239,25 @@ def update_case(case_id: uuid.UUID, body: CaseUpdateInput, user: AuthUser, db: D
         after=_snapshot(case),
     )
     return CaseOut(case=summarize(db, case))
+
+
+@router.delete("/{case_id}", status_code=204, response_class=Response)
+def delete_case(case_id: uuid.UUID, request: Request, user: AuthUser, db: Db) -> Response:
+    """API-07。ファイルを先に消し、そのあとで行を消す（T-04〜T-15 は CASCADE。R-15-2）。
+
+    ファイルの削除が途中で失敗すると行は残り、もう一度の削除で続きを消せる。
+    """
+    case = db.scalar(select(Case).where(Case.id == case_id).with_for_update())
+    if case is None:
+        raise ApiError("E-NOT-FOUND")
+    if case.status == "実行中":  # R-15-3
+        raise ApiError("E-STATE", "実行中の案件は削除できません")
+    documents = db.scalars(select(Document.storage_path).where(Document.case_id == case.id))
+    traces = db.scalars(select(Run.trace_path).where(Run.case_id == case.id))
+    for path in [*documents, *traces]:
+        delete_document(resolve_from_root(path))
+    delete_case_directory(
+        resolve_from_root(request.app.state.settings["DOCUMENT_STORAGE_DIR"]), case.id
+    )
+    db.execute(delete(Case).where(Case.id == case.id))
+    return Response(status_code=204)

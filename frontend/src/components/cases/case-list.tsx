@@ -21,6 +21,7 @@ import { ApiError } from "@/lib/api/client";
 import { formatElapsed } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
+import { DeleteCaseDialog } from "./delete-case-dialog";
 import { NewCaseDialog } from "./new-case-dialog";
 import { DeadlineBadge, StatusBadge } from "./status-badge";
 
@@ -35,6 +36,7 @@ export function CaseList() {
   const [status, setStatus] = useState("");
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
+  const [deleting, setDeleting] = useState<CaseSummary | null>(null);
 
   const [tick, setTick] = useState(0);
 
@@ -153,7 +155,10 @@ export function CaseList() {
                       className="text-destructive"
                       disabled={c.status === "実行中"}
                       title={c.status === "実行中" ? "実行中の案件は削除できません" : undefined}
-                      onClick={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDeleting(c);
+                      }}
                       data-id="S-02.E-09"
                     >
                       削除
@@ -189,6 +194,11 @@ export function CaseList() {
         ) : null}
       </Card>
       {creating ? <NewCaseDialog open={creating} onOpenChange={setCreating} /> : null}
+      <DeleteCaseDialog
+        target={deleting}
+        onClose={() => setDeleting(null)}
+        onDeleted={() => setTick((n) => n + 1)}
+      />
     </section>
   );
 }

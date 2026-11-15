@@ -252,11 +252,11 @@
 **Description:** API-07（行の CASCADE、原本とトレースのファイルの物理削除、実行中は拒む）と、S-02.E-18・S-03.E-22 の削除の確認ダイアログを作る。
 
 **Acceptance criteria:**
-- [ ] 了承しないと何も消えない。実行中の案件は削除できない（TC-073, TC-075）
-- [ ] 削除後に行・原本・トレースが 1 つも残らない（TC-074, TC-108、TC-137 の 2 行目）
+- [x] 了承しないと何も消えない。実行中の案件は削除できない（TC-073, TC-075）
+- [x] 削除後に行・原本・トレースが 1 つも残らない（TC-074, TC-108、TC-137 の 2 行目）
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc073 or tc074 or tc075 or tc108 or tc137"`
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc073 or tc074 or tc075 or tc108 or tc137"`
 
 **Dependencies:** Task 11
 

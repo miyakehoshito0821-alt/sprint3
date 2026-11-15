@@ -20,3 +20,10 @@ def save_document(path: Path, content: bytes) -> None:
 
 def delete_document(path: Path) -> None:
     path.unlink(missing_ok=True)
+
+
+def delete_case_directory(root: Path, case_id: uuid.UUID) -> None:
+    """案件の原本のフォルダ。中のファイルを消したあとに呼ぶ（空でなければ消さない）。"""
+    directory = root / str(case_id)
+    if directory.is_dir():
+        directory.rmdir()

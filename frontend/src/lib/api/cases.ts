@@ -1,4 +1,4 @@
-// API-04, API-05, API-09（07-api-ipo.md）
+// API-04, API-05, API-07, API-09（07-api-ipo.md）
 import { apiFetch, jsonBody } from "./client";
 
 export type CaseStatus = "未実行" | "実行中" | "確認中" | "失敗" | "確定済み";
@@ -50,4 +50,8 @@ export function uploadDocuments(
   form.append("version", String(version));
   for (const file of files) form.append("files", file);
   return apiFetch(`/cases/${caseId}/documents`, { method: "POST", body: form });
+}
+
+export function deleteCase(caseId: string): Promise<void> {
+  return apiFetch(`/cases/${caseId}`, { method: "DELETE" });
 }

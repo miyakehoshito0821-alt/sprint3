@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { DeleteCaseDialog } from "@/components/cases/delete-case-dialog";
 import { StatusBadge } from "@/components/cases/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -24,6 +25,7 @@ export function CaseDetailView({ caseId }: { caseId: string }) {
   const handleError = useApiErrorHandler();
   const [detail, setDetail] = useState<CaseDetail | null>(null);
   const [tick, setTick] = useState(0);
+  const [deleting, setDeleting] = useState(false);
   const reload = () => setTick((n) => n + 1);
 
   useEffect(() => {
@@ -75,6 +77,8 @@ export function CaseDetailView({ caseId }: { caseId: string }) {
               size="sm"
               className="ml-auto text-destructive"
               disabled={detail.case.status === "実行中"}
+              title={detail.case.status === "実行中" ? "実行中の案件は削除できません" : undefined}
+              onClick={() => setDeleting(true)}
               data-id="S-03.E-22"
             >
               案件を削除
@@ -99,6 +103,11 @@ export function CaseDetailView({ caseId }: { caseId: string }) {
               <RunHistoryCard runs={detail.runs} />
             </div>
           </div>
+          <DeleteCaseDialog
+            target={deleting ? detail.case : null}
+            onClose={() => setDeleting(false)}
+            onDeleted={() => router.push("/cases")}
+          />
         </>
       ) : (
         <div className="mt-2 mb-5 flex items-center gap-3">
