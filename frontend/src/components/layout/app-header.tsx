@@ -32,9 +32,10 @@ export function AppHeader() {
   async function signOut() {
     try {
       await logout();
-    } finally {
-      router.push("/login");
+    } catch {
+      // ログアウトが失敗しても S-01 に移る（07 API-02 の E-INTERNAL）
     }
+    router.push("/login");
   }
 
   const onReports = pathname.startsWith("/reports");
