@@ -1,6 +1,6 @@
 "use client";
 
-// S-03 エージェントの実行（E-12〜E-18）。この段では API-06 の内容を表示する（実行・中止・進捗の取得は Task 22）
+// S-03 エージェントの実行（E-12〜E-18）。操作と 2 秒ごとの進捗の取得は case-detail.tsx が持つ
 import Link from "next/link";
 
 import { Alert } from "@/components/ui/alert";

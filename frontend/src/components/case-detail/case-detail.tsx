@@ -12,12 +12,16 @@ import { Card } from "@/components/ui/card";
 import { useToast } from "@/components/toast";
 import { getCaseDetail, type CaseDetail } from "@/lib/api/case-detail";
 import { ApiError } from "@/lib/api/client";
+import { cancelRun, getExecutionStatus, startRun } from "@/lib/api/runs";
 import { useApiErrorHandler } from "@/lib/api/use-api-error";
 
 import { CaseInfo } from "./case-info";
 import { DocumentsPanel } from "./documents-panel";
 import { RunHistoryCard, VersionHistoryCard } from "./histories";
+import { RerunDialog } from "./rerun-dialog";
 import { RunCard } from "./run-card";
+
+const POLL_MS = 2000; // 実行中は 2 秒ごとに API-12（04 S-03）
 
 export function CaseDetailView({ caseId }: { caseId: string }) {
   const router = useRouter();
@@ -26,6 +30,8 @@ export function CaseDetailView({ caseId }: { caseId: string }) {
   const [detail, setDetail] = useState<CaseDetail | null>(null);
   const [tick, setTick] = useState(0);
   const [deleting, setDeleting] = useState(false);
+  const [confirmingRerun, setConfirmingRerun] = useState(false);
+  const running = detail?.case.status === "実行中";
   const reload = () => setTick((n) => n + 1);
 
   useEffect(() => {
@@ -48,6 +54,57 @@ export function CaseDetailView({ caseId }: { caseId: string }) {
       active = false;
     };
   }, [caseId, tick, router, toast, handleError]);
+
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(() => {
+      getExecutionStatus(caseId)
+        .then((status) => {
+          if (status.case_status !== "実行中") {
+            reload(); // 終わったら API-06 を取り直す
+            return;
+          }
+          setDetail((current) =>
+            current ? { ...current, current_run: status.run ?? current.current_run } : current,
+          );
+        })
+        .catch((caught: unknown) => {
+          // 取得の失敗は表示をそのままにして次の 2 秒後にもう一度（07 API-12）
+          if (caught instanceof ApiError && caught.code === "E-UNAUTHORIZED") handleError(caught);
+        });
+    }, POLL_MS);
+    return () => clearInterval(timer);
+  }, [caseId, running, handleError]);
+
+  async function start(discardEdits: boolean) {
+    if (!detail) return;
+    setConfirmingRerun(false);
+    try {
+      await startRun(caseId, detail.case.version, discardEdits);
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.code === "E-VALIDATION") {
+        setConfirmingRerun(true);
+        return;
+      }
+      handleError(caught);
+    }
+    reload();
+  }
+
+  function onStart() {
+    if (detail?.case.status === "確認中") setConfirmingRerun(true);
+    else void start(false);
+  }
+
+  async function onCancel() {
+    try {
+      await cancelRun(caseId);
+    } catch (caught) {
+      // 中止の前に終わった（E-STATE）ときはトーストを出さずに取り直す（07 API-13）
+      if (!(caught instanceof ApiError && caught.code === "E-STATE")) handleError(caught);
+    }
+    reload();
+  }
 
   return (
     <section data-id="S-03">
@@ -90,6 +147,8 @@ export function CaseDetailView({ caseId }: { caseId: string }) {
                 summary={detail.case}
                 run={detail.current_run}
                 hasDocuments={detail.documents.length > 0}
+                onStart={onStart}
+                onCancel={onCancel}
               />
               <DocumentsPanel
                 summary={detail.case}
@@ -103,6 +162,11 @@ export function CaseDetailView({ caseId }: { caseId: string }) {
               <RunHistoryCard runs={detail.runs} />
             </div>
           </div>
+          <RerunDialog
+            open={confirmingRerun}
+            onClose={() => setConfirmingRerun(false)}
+            onConfirm={() => void start(true)}
+          />
           <DeleteCaseDialog
             target={deleting ? detail.case : null}
             onClose={() => setDeleting(false)}
