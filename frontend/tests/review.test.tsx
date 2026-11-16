@@ -148,8 +148,11 @@ describe("S-04 の上部と表", () => {
     routeFetch({});
     renderView();
 
-    expect(await screen.findByRole("heading", { name: "EPC-A 社 配管" })).toBeTruthy();
-    expect(screen.getByText("確認中 ・ 品目 3 行 ・ 最後の実行 2026-11-12 10:06")).toBeTruthy();
+    const heading = await screen.findByRole("heading", { name: "EPC-A 社 配管" });
+    expect(heading.nextElementSibling?.textContent).toBe(
+      "確認中 ・ 品目 3 行 ・ 最後の実行 2026-11-12 10:06 ・ " +
+        "要確認・警告が 2 件残っています。値を直すか「確認済み」にすると確定できます",
+    );
     const remain = document.querySelector('[data-id="S-04.E-03"]') as HTMLElement;
     expect(within(remain).getByText("2")).toBeTruthy();
     expect(within(remain).getByText("警告 1")).toBeTruthy();
@@ -391,7 +394,7 @@ describe("サイドパネル（E-16〜E-19, E-22, E-28）", () => {
     fireEvent.click(cellAt(1, 7));
 
     const side = document.querySelector('[data-id="S-04.E-16"]') as HTMLElement;
-    await within(side).findByText("確認済み");
+    await within(side).findByText("自動修正");
     expect(side.querySelector('[data-id="S-04.E-19"]')?.textContent).toContain("2O → 20");
     expect(within(side).getByText("原本を読み直して O を 0 に直した")).toBeTruthy();
     expect(side.querySelector('[data-id="S-04.E-31"]')?.textContent).toContain("顧客に確認済み");
@@ -415,5 +418,346 @@ describe("サイドパネル（E-16〜E-19, E-22, E-28）", () => {
     ).toBeTruthy();
     const history = document.querySelector('[data-id="S-04.E-22"]') as HTMLElement;
     expect(history.textContent).toContain("手修正・確認済みの履歴はありません");
+  });
+});
+
+// ---------------------------------------------------------------- Task 27: 編集（API-17〜API-20）
+
+import { RemainCounter } from "@/components/review/remain-counter";
+import { cellClass } from "@/components/review/item-table";
+
+type Call = { method: string; url: string; body: unknown };
+
+function routeEdits(handle: (call: Call) => Response | undefined, base = items()) {
+  const calls: Call[] = [];
+  fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const call = {
+      method: init?.method ?? "GET",
+      url: String(input),
+      body: init?.body ? JSON.parse(String(init.body)) : undefined,
+    };
+    calls.push(call);
+    const handled = handle(call);
+    if (handled) return handled;
+    if (call.url.endsWith("/detail")) return json(detail());
+    if (call.url.endsWith("/items") && call.method === "GET") return json(base);
+    return json({}, 404);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return calls;
+}
+
+function change(over: Partial<FieldCell>, counts = { warn: 0, check: 1 }, version = 6) {
+  return json({
+    affected_fields: [cell("i1", "od", { value: "114.30", manually_edited: true, ...over })],
+    unresolved_count: counts,
+    new_version: version,
+  });
+}
+
+describe("TC-138 画面の部品（残り件数・判定のクラス・確定ボタン）", () => {
+  it("TC-138 残り 0 件なら数が主の色で、確定ボタンが押せる", () => {
+    render(<RemainCounter counts={{ warn: 0, check: 0 }} needsRerun={false} lineCount={3} />);
+    expect(screen.getByText("0").className).toContain("text-primary");
+    expect((screen.getByRole("button", { name: "確定する" }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+  });
+
+  it("TC-138 1 件以上残れば押せない", () => {
+    render(<RemainCounter counts={{ warn: 1, check: 2 }} needsRerun={false} lineCount={3} />);
+    expect(screen.getByText("3").className).not.toContain("text-primary");
+    expect((screen.getByRole("button", { name: "確定する" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+
+  it("TC-138 書類が変わったか、品目が 0 行なら押せない（R-12-2, R-12-3）", () => {
+    const { rerender } = render(
+      <RemainCounter counts={{ warn: 0, check: 0 }} needsRerun lineCount={3} />,
+    );
+    expect((screen.getByRole("button", { name: "確定する" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    rerender(<RemainCounter counts={{ warn: 0, check: 0 }} needsRerun={false} lineCount={0} />);
+    expect((screen.getByRole("button", { name: "確定する" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+
+  it("TC-138 判定ごとにセルのクラスが付く", () => {
+    expect(cellClass(cell("i", "od"))).toBe("cell-ok");
+    expect(cellClass(cell("i", "od", { judgement: "check" }))).toBe("cell-check");
+    expect(cellClass(cell("i", "od", { judgement: "warn" }))).toBe("cell-warn");
+    expect(cellClass(cell("i", "od", { judgement: "warn", confirmed: true }))).toBe("cell-done");
+  });
+});
+
+describe("確定できない理由（E-09）", () => {
+  it("残り・書類の変更・品目 0 行の順に理由を出す", async () => {
+    routeEdits(() => undefined);
+    renderView();
+
+    expect(
+      await screen.findByText(
+        "要確認・警告が 2 件残っています。値を直すか「確認済み」にすると確定できます",
+      ),
+    ).toBeTruthy();
+  });
+});
+
+describe("値を直す（E-30）・候補（E-20）・確認済み（E-21）", () => {
+  it("反映すると API-17 を呼び、セルの判定と残り件数を応答どおりに変える", async () => {
+    const calls = routeEdits((call) =>
+      call.method === "PATCH" ? change({ value: "168.30", judgement: "ok" }) : undefined,
+    );
+    renderView();
+    await screen.findByRole("table");
+    fireEvent.click(cellAt(1, 3));
+    const input = (await screen.findByLabelText("値を直す")) as HTMLInputElement;
+    expect(input.value).toBe("114.30");
+    expect(input.placeholder).toBe("mm で入力");
+
+    fireEvent.change(input, { target: { value: "168.30" } });
+    fireEvent.click(screen.getByRole("button", { name: "反映" }));
+
+    expect(await screen.findByText("値を反映し、検証をかけ直しました")).toBeTruthy();
+    expect(calls.find((c) => c.method === "PATCH")).toEqual({
+      method: "PATCH",
+      url: "/api/v1/cases/c1/items/i1/fields/od",
+      body: { version: 5, value: "168.30" },
+    });
+    await waitFor(() => expect(cellAt(1, 3).className).toContain("cell-ok"));
+    expect(cellAt(1, 3).textContent).toBe("168.30手");
+    const remain = document.querySelector('[data-id="S-04.E-03"] .remain-num') as HTMLElement;
+    expect(remain.textContent).toBe("1");
+  });
+
+  it("外径が mm の数字でなければ送らずに直下に文言を出す（R-10-4）", async () => {
+    const calls = routeEdits(() => undefined);
+    renderView();
+    await screen.findByRole("table");
+    fireEvent.click(cellAt(1, 3));
+    fireEvent.change(await screen.findByLabelText("値を直す"), { target: { value: '6 5/8"' } });
+
+    fireEvent.click(screen.getByRole("button", { name: "反映" }));
+
+    expect(
+      await screen.findByText("外径・肉厚は mm の数字で入力してください（小数第 2 位まで）"),
+    ).toBeTruthy();
+    expect(calls.some((c) => c.method === "PATCH")).toBe(false);
+  });
+
+  it("サーバーの入力エラーは E-30 の直下に details の文言を出す", async () => {
+    routeEdits((call) =>
+      call.method === "PATCH"
+        ? json(
+            {
+              error: {
+                code: "E-VALIDATION",
+                message: "入力の内容を確かめてください",
+                details: [{ field: "value", rule: "", message: "入力の内容を確かめてください" }],
+              },
+            },
+            400,
+          )
+        : undefined,
+    );
+    renderView();
+    await screen.findByRole("table");
+    fireEvent.click(cellAt(1, 0));
+    fireEvent.change(await screen.findByLabelText("値を直す"), { target: { value: "x" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "反映" }));
+
+    const editor = document.querySelector('[data-id="S-04.E-30"]')?.parentElement as HTMLElement;
+    expect(await within(editor).findByText("入力の内容を確かめてください")).toBeTruthy();
+  });
+
+  it("食い違いの候補を押すと、その候補で API-17 を呼ぶ", async () => {
+    const calls = routeEdits((call) => {
+      if (call.url.endsWith("/detail"))
+        return json(
+          detail({
+            conflicts: [
+              {
+                candidate_id: "cand-1",
+                candidate_value: "122",
+                document_id: "d-pdf",
+                file_name: "Spec.pdf",
+                location: "p.5 数量表",
+                page: 5,
+                text_snippet: "122",
+              },
+            ],
+          }),
+        );
+      if (call.method === "PATCH") return change({ value: "122", judgement: "ok" });
+      return undefined;
+    });
+    renderView();
+    await screen.findByRole("table");
+    fireEvent.click(cellAt(1, 3));
+
+    fireEvent.click(await screen.findByRole("button", { name: "122（Spec.pdf p.5 数量表）" }));
+
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({
+        version: 5,
+        candidate_id: "cand-1",
+      }),
+    );
+  });
+
+  it("コメントが空なら確認済みにせず、入れると API-18 を呼んでトーストを出す", async () => {
+    const calls = routeEdits((call) =>
+      call.method === "POST" && call.url.endsWith("/confirmations")
+        ? change({ value: "114.30", judgement: "warn", confirmed: true, manually_edited: false })
+        : undefined,
+    );
+    renderView();
+    await screen.findByRole("table");
+    fireEvent.click(cellAt(1, 3));
+    const button = await screen.findByRole("button", { name: "確認済みにする" });
+
+    fireEvent.click(button);
+    expect(await screen.findByText("理由のコメントを入力してください")).toBeTruthy();
+    expect(calls.some((c) => c.url.endsWith("/confirmations"))).toBe(false);
+
+    fireEvent.change(
+      screen.getByPlaceholderText("確かめた内容（例: 技術部門 田中氏に確認済み、特寸対応可）"),
+      { target: { value: "特寸で対応可" } },
+    );
+    fireEvent.click(button);
+
+    expect(await screen.findByText("確認済みにしました")).toBeTruthy();
+    expect(calls.find((c) => c.url.endsWith("/confirmations"))?.body).toEqual({
+      version: 5,
+      comment: "特寸で対応可",
+    });
+    await waitFor(() => expect(cellAt(1, 3).className).toContain("cell-done"));
+  });
+
+  it("確認中でないと拒まれたら、その文言をトーストに出す", async () => {
+    const message = "確定済みの版は変更できません。確定を解除してください";
+    routeEdits((call) =>
+      call.method === "PATCH"
+        ? json({ error: { code: "E-STATE", message, details: [] } }, 409)
+        : undefined,
+    );
+    renderView();
+    await screen.findByRole("table");
+    fireEvent.click(cellAt(1, 0));
+    fireEvent.change(await screen.findByLabelText("値を直す"), { target: { value: "x" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "反映" }));
+
+    expect(await screen.findByText(message)).toBeTruthy();
+  });
+
+  it("対象が無くなっていたら S-04 にとどまり、トーストを出して取り直す", async () => {
+    const calls = routeEdits((call) =>
+      call.method === "PATCH"
+        ? json(
+            {
+              error: {
+                code: "E-NOT-FOUND",
+                message: "対象が見つかりません（削除された可能性があります）",
+                details: [],
+              },
+            },
+            404,
+          )
+        : undefined,
+    );
+    renderView();
+    await screen.findByRole("table");
+    fireEvent.click(cellAt(1, 0));
+    fireEvent.change(await screen.findByLabelText("値を直す"), { target: { value: "x" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "反映" }));
+
+    expect(
+      await screen.findByText("対象が見つかりません（削除された可能性があります）"),
+    ).toBeTruthy();
+    expect(router.push).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "GET" && c.url.endsWith("/items"))).toHaveLength(2),
+    );
+  });
+});
+
+describe("行の追加（E-14）と削除（E-15）", () => {
+  it("行を追加すると末尾に出て、トーストを出す", async () => {
+    const added = line("i4", 4);
+    added.is_manually_added = true;
+    added.source_label = "手入力（山田 太郎、2026-11-16 10:25）";
+    const calls = routeEdits((call) =>
+      call.method === "POST" && call.url.endsWith("/items")
+        ? json({ line: added, unresolved_count: { warn: 6, check: 1 }, new_version: 6 }, 201)
+        : undefined,
+    );
+    renderView();
+    await screen.findByRole("table");
+
+    fireEvent.click(screen.getByRole("button", { name: "＋ 行を追加" }));
+
+    expect(await screen.findByText("行を追加しました")).toBeTruthy();
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ version: 5 });
+    expect(cellAt(4, 11).textContent).toBe("手入力（山田 太郎、2026-11-16 10:25）");
+    expect(within(document.querySelector('[data-id="S-04.E-03"]') as HTMLElement).getByText("7"));
+  });
+
+  it("行を削除すると表から消え、No を詰めて、トーストを出す", async () => {
+    const calls = routeEdits((call) =>
+      call.method === "DELETE"
+        ? json({
+            deleted_item_id: "i2",
+            affected_fields: [],
+            renumbered: [{ item_id: "i3", line_no: 2 }],
+            unresolved_count: { warn: 1, check: 1 },
+            new_version: 6,
+          })
+        : undefined,
+    );
+    renderView();
+    await screen.findByRole("table");
+    const row = within(screen.getByRole("table")).getAllByRole("row")[2];
+
+    fireEvent.click(within(row).getByRole("button", { name: "削除" }));
+
+    expect(await screen.findByText("行を削除しました（履歴に残ります）")).toBeTruthy();
+    expect(calls.find((c) => c.method === "DELETE")?.url).toBe(
+      "/api/v1/cases/c1/items/i2?version=5",
+    );
+    const rows = within(screen.getByRole("table")).getAllByRole("row");
+    expect(rows.map((r) => within(r).queryAllByRole("cell")[0]?.textContent)).toEqual([
+      undefined,
+      "1",
+      "2",
+    ]);
+  });
+
+  it("確定済みなら編集の要素を出さない（R-12-5）", async () => {
+    const data = items({
+      latest_version: {
+        version_no: 1,
+        confirmed_at: "2026-11-12T01:30:00Z",
+        confirmed_by_name: "山田 太郎",
+      },
+    });
+    data.case.status = "確定済み";
+    routeEdits(() => undefined, data);
+    renderView();
+    await screen.findByRole("table");
+    fireEvent.click(cellAt(1, 3));
+    await screen.findByText("No 1 ・ 外径 (mm)");
+
+    expect(
+      (screen.getByRole("button", { name: "＋ 行を追加" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(screen.queryByRole("button", { name: "削除" })).toBeNull();
+    expect(screen.queryByLabelText("値を直す")).toBeNull();
+    expect(screen.queryByRole("button", { name: "確認済みにする" })).toBeNull();
   });
 });

@@ -1,20 +1,36 @@
 "use client";
 
-// S-04 確認・修正の表示（04-screens.md S-04、モック #S-04）。編集・確定の操作は Task 27・30 で足す
+// S-04 確認・修正（04-screens.md S-04、モック #S-04）。確定・解除・Excel の操作は Task 30 で足す
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/components/toast";
 import { ApiError } from "@/lib/api/client";
-import { getFieldDetail, getItems, isOpen, type FieldDetail, type Items } from "@/lib/api/items";
+import {
+  addLine,
+  confirmField,
+  deleteLine,
+  editField,
+  getFieldDetail,
+  getItems,
+  isOpen,
+  type FieldCell,
+  type FieldChange,
+  type FieldDetail,
+  type ItemLine,
+  type Items,
+} from "@/lib/api/items";
 import { useApiErrorHandler } from "@/lib/api/use-api-error";
 import { formatDateTime } from "@/lib/format";
+import { COMMON } from "@/lib/messages";
 
+import { FieldEditor, type EditorErrors } from "./field-editor";
 import { ItemTable, type Selection } from "./item-table";
+import { RemainCounter, blockedReason } from "./remain-counter";
 import { SidePanel } from "./side-panel";
 
 function subtitle(items: Items): string {
@@ -65,6 +81,9 @@ export function ReviewView({ caseId }: { caseId: string }) {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [detail, setDetail] = useState<FieldDetail | null>(null);
   const [detailFailed, setDetailFailed] = useState(false);
+  const [detailTick, setDetailTick] = useState(0);
+  const [errors, setErrors] = useState<EditorErrors>({ value: null, comment: null });
+  const valueRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -113,7 +132,7 @@ export function ReviewView({ caseId }: { caseId: string }) {
     return () => {
       active = false;
     };
-  }, [caseId, selection, toast, handleError]);
+  }, [caseId, selection, detailTick, toast, handleError]);
 
   const lines = useMemo(() => items?.lines ?? [], [items]);
   const shownLines = onlyOpen ? lines.filter((line) => line.fields.some(isOpen)) : lines;
@@ -125,7 +144,123 @@ export function ReviewView({ caseId }: { caseId: string }) {
   function select(next: Selection) {
     setDetail(null);
     setDetailFailed(false);
+    setErrors({ value: null, comment: null });
     setSelection(next);
+  }
+
+  /** 応答の項目・残り件数・版を表に反映する（API-17〜API-20） */
+  function applyFields(fields: FieldCell[], counts: Items["unresolved_count"], version: number) {
+    const byKey = new Map(fields.map((f) => [`${f.item_id}:${f.field_name}`, f]));
+    setItems((current) =>
+      current
+        ? {
+            ...current,
+            case: { ...current.case, version },
+            unresolved_count: counts,
+            lines: current.lines.map((line) => ({
+              ...line,
+              fields: line.fields.map((f) => byKey.get(`${f.item_id}:${f.field_name}`) ?? f),
+            })),
+          }
+        : current,
+    );
+  }
+
+  /** 操作の失敗。入力エラーは欄の直下、消えていたら取り直し、ほかは共通の扱い */
+  function failed(caught: unknown, field: keyof EditorErrors | null) {
+    if (caught instanceof ApiError && caught.code === "E-VALIDATION" && field) {
+      setErrors((current) => ({
+        ...current,
+        [field]: caught.details[0]?.message ?? caught.message,
+      }));
+      return;
+    }
+    if (caught instanceof ApiError && caught.code === "E-NOT-FOUND") {
+      toast(caught.message); // S-04 にとどまり API-14 を取り直す（API-17）
+      setSelection(null);
+      setTick((n) => n + 1);
+      return;
+    }
+    if (!handleError(caught)) toast(COMMON.internal);
+  }
+
+  function changed(result: FieldChange, message: string) {
+    applyFields(result.affected_fields, result.unresolved_count, result.new_version);
+    setErrors({ value: null, comment: null });
+    setDetailTick((n) => n + 1); // 履歴・引用元を取り直す
+    toast(message);
+  }
+
+  function apply(value: string) {
+    if (!items || !selection) return;
+    editField(caseId, selection.itemId, selection.field, items.case.version, {
+      value: value.trim() === "" ? null : value.trim(),
+    })
+      .then((result) => changed(result, "値を反映し、検証をかけ直しました"))
+      .catch((caught: unknown) => failed(caught, "value"));
+  }
+
+  function pick(candidateId: string) {
+    if (!items || !selection) return;
+    editField(caseId, selection.itemId, selection.field, items.case.version, {
+      candidate_id: candidateId,
+    })
+      .then((result) => changed(result, "値を反映し、検証をかけ直しました"))
+      .catch((caught: unknown) => failed(caught, "value"));
+  }
+
+  function confirmItem(comment: string) {
+    if (!items || !selection) return;
+    confirmField(caseId, selection.itemId, selection.field, items.case.version, comment)
+      .then((result) => changed(result, "確認済みにしました"))
+      .catch((caught: unknown) => failed(caught, "comment"));
+  }
+
+  function addRow() {
+    if (!items) return;
+    addLine(caseId, items.case.version)
+      .then((result) => {
+        setItems((current) =>
+          current
+            ? {
+                ...current,
+                case: { ...current.case, version: result.new_version },
+                unresolved_count: result.unresolved_count,
+                lines: [...current.lines, result.line],
+              }
+            : current,
+        );
+        select({ itemId: result.line.item_id, field: "desc" });
+        toast("行を追加しました");
+      })
+      .catch((caught: unknown) => failed(caught, null));
+  }
+
+  function removeRow(line: ItemLine) {
+    if (!items) return;
+    deleteLine(caseId, line.item_id, items.case.version)
+      .then((result) => {
+        const numbers = new Map(result.renumbered.map((r) => [r.item_id, r.line_no]));
+        setItems((current) =>
+          current
+            ? {
+                ...current,
+                lines: current.lines
+                  .filter((l) => l.item_id !== result.deleted_item_id)
+                  .map((l) => ({ ...l, line_no: numbers.get(l.item_id) ?? l.line_no })),
+              }
+            : current,
+        );
+        applyFields(result.affected_fields, result.unresolved_count, result.new_version);
+        if (selection?.itemId === result.deleted_item_id) setSelection(null);
+        toast("行を削除しました（履歴に残ります）");
+      })
+      .catch((caught: unknown) => failed(caught, null));
+  }
+
+  function focusEditor(next: Selection) {
+    select(next);
+    setTimeout(() => valueRef.current?.focus(), 0); // ダブルクリックで E-30 へ（S-04 アクセシビリティ）
   }
 
   function nextOpen() {
@@ -146,8 +281,9 @@ export function ReviewView({ caseId }: { caseId: string }) {
   }
 
   const counts = items?.unresolved_count ?? { warn: 0, check: 0 };
-  const remaining = counts.warn + counts.check;
   const confirmed = items?.case.status === "確定済み";
+  const blocked =
+    items && !confirmed ? blockedReason(counts, items.case.needs_rerun, lines.length) : null;
 
   return (
     <div>
@@ -165,26 +301,25 @@ export function ReviewView({ caseId }: { caseId: string }) {
           <h1 className="text-xl font-semibold" data-id="S-04.E-02">
             {items?.case.name ?? "—"}
           </h1>
-          <div className="mt-0.5 text-xs text-muted-foreground">{items ? subtitle(items) : ""}</div>
+          <div className="mt-0.5 text-xs text-muted-foreground">
+            {items ? subtitle(items) : ""}
+            {blocked ? (
+              <>
+                {" ・ "}
+                <span className="text-judge-warn-foreground" data-id="S-04.E-09">
+                  {blocked}
+                </span>
+              </>
+            ) : null}
+          </div>
         </div>
         <div className="ml-auto flex items-center gap-2">
           {items && !confirmed ? (
-            <div className="remain" data-id="S-04.E-03">
-              <div>
-                <div className="text-xs text-muted-foreground">確定まで残り</div>
-                <div className="flex gap-2 text-xs">
-                  <span data-id="S-04.E-04" className="text-judge-warn-foreground">
-                    警告 {counts.warn}
-                  </span>
-                  <span data-id="S-04.E-05" className="text-judge-check-foreground">
-                    要確認 {counts.check}
-                  </span>
-                </div>
-              </div>
-              <div className={remaining ? "remain-num" : "remain-num text-primary"}>
-                {remaining}
-              </div>
-            </div>
+            <RemainCounter
+              counts={counts}
+              needsRerun={items.case.needs_rerun}
+              lineCount={lines.length}
+            />
           ) : null}
         </div>
       </div>
@@ -206,6 +341,16 @@ export function ReviewView({ caseId }: { caseId: string }) {
           未解消だけ表示
         </label>
         <Legend />
+        <Button
+          variant="outline"
+          size="sm"
+          className="ml-auto"
+          disabled={!items || confirmed}
+          onClick={addRow}
+          data-id="S-04.E-14"
+        >
+          ＋ 行を追加
+        </Button>
       </div>
       <div className="grid grid-cols-[1fr_400px] gap-4">
         <Card className="overflow-auto max-h-[calc(100vh-240px)]">
@@ -225,7 +370,13 @@ export function ReviewView({ caseId }: { caseId: string }) {
               </div>
             </div>
           ) : (
-            <ItemTable lines={shownLines} selection={selection} onSelect={select} />
+            <ItemTable
+              lines={shownLines}
+              selection={selection}
+              onSelect={select}
+              onEdit={confirmed ? undefined : focusEditor}
+              onDelete={confirmed ? undefined : removeRow}
+            />
           )}
         </Card>
         <Card className="p-0 overflow-auto max-h-[calc(100vh-240px)]" data-id="S-04.E-16">
@@ -234,6 +385,21 @@ export function ReviewView({ caseId }: { caseId: string }) {
             cell={selectedCell}
             detail={detail}
             failed={detailFailed}
+            editor={
+              !confirmed && selectedCell && detail ? (
+                <FieldEditor
+                  key={`${selection?.itemId}:${selection?.field}:${selectedCell.value}`}
+                  cell={selectedCell}
+                  detail={detail}
+                  errors={errors}
+                  valueRef={valueRef}
+                  onApply={apply}
+                  onPick={pick}
+                  onConfirm={confirmItem}
+                  onClientError={(next) => setErrors((current) => ({ ...current, ...next }))}
+                />
+              ) : null
+            }
           />
         </Card>
       </div>

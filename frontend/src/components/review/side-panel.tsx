@@ -130,11 +130,14 @@ export function SidePanel({
   cell,
   detail,
   failed,
+  editor,
 }: {
   line: ItemLine | null;
   cell: FieldCell | null;
   detail: FieldDetail | null;
   failed: boolean;
+  /** E-20・E-30・E-21（確認中だけ）。E-19 と E-31 のあいだに出す */
+  editor?: React.ReactNode;
 }) {
   if (!line || !cell) {
     return (
@@ -144,7 +147,7 @@ export function SidePanel({
       </div>
     );
   }
-  const shown = detail?.field ?? cell;
+  const shown = cell;
   return (
     <>
       <div className="border-b border-border px-5 py-3">
@@ -198,7 +201,7 @@ export function SidePanel({
                 <s className="text-muted-foreground">
                   {detail.field.auto_fixed_from || "（空欄）"}
                 </s>{" "}
-                → <b>{detail.field.value || "（空欄）"}</b>
+                → <b>{shown.value || "（空欄）"}</b>
               </div>
               {detail.field.auto_fix_reason ? (
                 <div className="mt-1 text-xs text-muted-foreground">
@@ -207,6 +210,7 @@ export function SidePanel({
               ) : null}
             </Section>
           ) : null}
+          {editor}
           {detail.field.confirmed_comment ? (
             <Section id="S-04.E-31" title="確認済みのコメント">
               <div>{detail.field.confirmed_comment}</div>

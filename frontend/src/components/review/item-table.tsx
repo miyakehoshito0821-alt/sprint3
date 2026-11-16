@@ -23,10 +23,16 @@ export function ItemTable({
   lines,
   selection,
   onSelect,
+  onEdit,
+  onDelete,
 }: {
   lines: ItemLine[];
   selection: Selection | null;
   onSelect: (selection: Selection) => void;
+  /** セルのダブルクリックで E-30 にフォーカス */
+  onEdit?: (selection: Selection) => void;
+  /** E-15。確定済みでは渡さない */
+  onDelete?: (line: ItemLine) => void;
 }) {
   return (
     <table
@@ -73,6 +79,7 @@ export function ItemTable({
                   data-id="S-04.E-11"
                   aria-selected={selected}
                   onClick={() => onSelect({ itemId: line.item_id, field: cell.field_name })}
+                  onDoubleClick={() => onEdit?.({ itemId: line.item_id, field: cell.field_name })}
                 >
                   {cell.value === null || cell.value === "" ? (
                     <span className="text-muted-foreground">—</span>
@@ -98,7 +105,18 @@ export function ItemTable({
             >
               {line.source_label}
             </td>
-            <td className="cell cursor-default" />
+            <td className="cell cursor-default">
+              {onDelete ? (
+                <button
+                  type="button"
+                  className="text-xs text-muted-foreground hover:text-destructive"
+                  data-id="S-04.E-15"
+                  onClick={() => onDelete(line)}
+                >
+                  削除
+                </button>
+              ) : null}
+            </td>
           </tr>
         ))}
       </tbody>
