@@ -575,11 +575,11 @@
 **Description:** 空の品目行を末尾に足す（引用元は「手入力（{操作者}、{日時}）」）と、行を消して No を詰める（T-14 に中身ごと残す）を作る。
 
 **Acceptance criteria:**
-- [ ] 手で足した行の引用元が「手入力（{操作者}、{日時}）」（TC-055）
-- [ ] 値を直す・行を足す・行を消す が、操作者・日時・前後の値つきで残る（TC-054）
+- [x] 手で足した行の引用元が「手入力（{操作者}、{日時}）」（TC-055）
+- [x] 値を直す・行を足す・行を消す が、操作者・日時・前後の値つきで残る（TC-054）
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc054 or tc055"`
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc054 or tc055"`
 
 **Dependencies:** Task 25
 

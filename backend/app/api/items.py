@@ -3,18 +3,21 @@
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import Engine, delete, select
+from sqlalchemy import Engine, delete, func, select, update
 from sqlalchemy.orm import Session
 
+from app.agent.tools.save import MAX_ROWS
 from app.agent.tools.standards import load_standards
 from app.agent.tools.workspace import load_lines
 from app.api.cases import load_case_for_update
 from app.api.deps import AuthUser, CurrentUser, Db
 from app.api.documents import CaseWithRerun, case_with_rerun
 from app.api.errors import ApiError
+from app.db.history import record_case_history
 from app.db.models import (
     Case,
     CaseVersion,
@@ -558,3 +561,146 @@ def confirm(field: LineField, user: CurrentUser, comment: str) -> None:
     field.confirmed_comment = comment
     field.confirmed_by = user.id
     field.confirmed_at = datetime.now(UTC)
+
+
+# ---------------------------------------------------------------- API-19・API-20
+
+
+class VersionInput(BaseModel):
+    version: int = Field(ge=1)
+
+
+class LineAddedOut(BaseModel):
+    line: Line
+    unresolved_count: Counters
+    new_version: int
+
+
+class Renumbered(BaseModel):
+    item_id: uuid.UUID
+    line_no: int
+
+
+class LineDeletedOut(BaseModel):
+    deleted_item_id: uuid.UUID
+    affected_fields: list[FieldCell]
+    renumbered: list[Renumbered]
+    unresolved_count: Counters
+    new_version: int
+
+
+@router.post("/cases/{case_id}/items", status_code=201, response_model=LineAddedOut)
+def add_line(case_id: uuid.UUID, body: VersionInput, user: AuthUser, db: Db) -> LineAddedOut:
+    """API-19。空の行を末尾に足す。引用元は「手入力（{操作者}、{日時}）」（R-10-3）。"""
+    case = load_case_for_edit(db, case_id, body.version)
+    run_id = str(case.current_run_id)
+    count = db.scalar(select(func.count()).select_from(ItemLine).where(ItemLine.run_id == run_id))
+    if (count or 0) >= MAX_ROWS:
+        raise ApiError("E-STATE", f"品目は {MAX_ROWS} 行までです")  # R-05-9
+    last = db.scalar(select(func.max(ItemLine.line_no)).where(ItemLine.run_id == run_id))
+    line = ItemLine(
+        id=uuid.uuid4(),
+        case_id=case.id,
+        run_id=run_id,
+        line_no=(last or 0) + 1,
+        is_manually_added=True,
+        added_by=user.id,
+        added_at=datetime.now(UTC),
+    )
+    db.add(line)
+    db.flush()
+    for name in FIELDS:  # 空欄。手入力の印を付け、必須項目の警告は検証のかけ直しで付ける
+        db.add(
+            LineField(
+                id=uuid.uuid4(), item_line_id=line.id, field_name=name, is_manually_edited=True
+            )
+        )
+    rejudge_run(db, run_id)
+    record_case_history(
+        db,
+        case_id=case.id,
+        user_id=user.id,
+        action_type="line_added",
+        after={"line_no": line.line_no},
+    )
+    bump(case)
+    db.flush()
+    lines, fields = build_lines(db, case)
+    return LineAddedOut(
+        line=next(ln for ln in lines if ln.item_id == line.id),
+        unresolved_count=count_unresolved(fields),
+        new_version=case.version,
+    )
+
+
+def line_snapshot(db: Session, line: ItemLine) -> dict[str, Any]:
+    """消す行の中身（No・11 項目の値と判定・引用元）。T-14 の before_data（R-10-2）。"""
+    fields: dict[str, Any] = {}
+    for field in db.scalars(select(LineField).where(LineField.item_line_id == line.id)):
+        citations = db.execute(
+            select(FieldCitation, Document.file_name)
+            .join(Document, Document.id == FieldCitation.document_id)
+            .where(FieldCitation.line_field_id == field.id)
+            .order_by(FieldCitation.sort_order)
+        ).all()
+        fields[field.field_name] = {
+            "value": field.value,
+            "judgement": field.judgement,
+            "reason": field.reason,
+            "citations": [
+                {"file_name": name, "location": c.location, "page": c.page} for c, name in citations
+            ],
+        }
+    return {"line_no": line.line_no, "is_manually_added": line.is_manually_added, "fields": fields}
+
+
+@router.delete("/cases/{case_id}/items/{item_id}", response_model=LineDeletedOut)
+def delete_line(
+    case_id: uuid.UUID,
+    item_id: uuid.UUID,
+    version: Annotated[int, Query(ge=1)],
+    user: AuthUser,
+    db: Db,
+) -> LineDeletedOut:
+    """API-20。行を消して No を詰め、重複の判定をかけ直す。"""
+    case = load_case_for_edit(db, case_id, version)
+    run_id = str(case.current_run_id)
+    line = db.get(ItemLine, item_id)
+    if line is None or line.case_id != case.id or line.run_id != run_id:
+        raise ApiError("E-NOT-FOUND")
+    record_case_history(
+        db,
+        case_id=case.id,
+        user_id=user.id,
+        action_type="line_deleted",
+        before=line_snapshot(db, line),
+    )
+    db.execute(delete(ItemLine).where(ItemLine.id == line.id))  # T-10〜T-13 は CASCADE
+    db.flush()
+    remaining = list(
+        db.scalars(select(ItemLine).where(ItemLine.run_id == run_id).order_by(ItemLine.line_no))
+    )
+    before = {ln.id: ln.line_no for ln in remaining}
+    # No の一意制約にかからないよう、いったん重ならない値に逃がしてから 1 から振り直す
+    db.execute(
+        update(ItemLine).where(ItemLine.run_id == run_id).values(line_no=ItemLine.line_no + 100000)
+    )
+    db.flush()
+    renumbered = []
+    for no, ln in enumerate(remaining, start=1):
+        db.refresh(ln)
+        ln.line_no = no
+        if before[ln.id] != no:
+            renumbered.append(Renumbered(item_id=ln.id, line_no=no))
+    db.flush()
+    changed = rejudge_run(db, run_id)
+    bump(case)
+    db.flush()
+    out = change_out(db, case, changed)
+    return LineDeletedOut(
+        deleted_item_id=item_id,
+        affected_fields=out.affected_fields,
+        renumbered=renumbered,
+        unresolved_count=out.unresolved_count,
+        new_version=case.version,
+    )
