@@ -687,12 +687,12 @@
 **Description:** 受領月ごとの件数・確定数・平均作業時間・期限遵守率（95% 未満は未達）を返す API-24 と、S-05 を作る。
 
 **Acceptance criteria:**
-- [ ] 同じ月の 4 件（確定 3、期限内 2）で件数・遵守率・平均作業時間が期待どおり。削除した案件は数えない（TC-076, TC-077, TC-134）
-- [ ] 95% 未満の月が文字と色で未達と示される（TC-078）
-- [ ] TC-143 の 4 状態がモック #S-05 と一致する
+- [x] 同じ月の 4 件（確定 3、期限内 2）で件数・遵守率・平均作業時間が期待どおり。削除した案件は数えない（TC-076, TC-077, TC-134）
+- [x] 95% 未満の月が文字と色で未達と示される（TC-078）
+- [ ] TC-143 の 4 状態がモック #S-05 と一致する — 2026-11-16 エージェントが 1280 / 1920 で 初期・読込中・空・エラー を並べて確かめた。人の確認は Checkpoint E
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc076 or tc077 or tc078" && docker compose exec backend uv run pytest tests/unit -k tc134`
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc076 or tc077 or tc078" && docker compose exec backend uv run pytest tests/unit -k tc134`
 - [ ] Manual check: TC-143 を撮って並べ、人が見る
 
 **Dependencies:** Task 28, Task 6
