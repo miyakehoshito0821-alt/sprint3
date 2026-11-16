@@ -149,4 +149,4 @@ journey
 | エージェントの作り方 | Claude Agent SDK（Python 版）。組み込みツールは許可するものを明示し、Web 検索と Web 取得は使わない。トレースはフックで `backend/traces/{run_id}.jsonl` に書き出す（SDK に自動のトレースファイル出力は無い。確認: https://code.claude.com/docs/en/agent-sdk/overview） | 与件（利用者・ブートキャンプ指定） | L4 ツール定義・ガードレール・評価シナリオ |
 | Python のパッケージ管理 | uv | 与件（ブートキャンプ） | L4 インフラ・実行環境 |
 | 実行場所 | ローカル環境の Docker。クラウドへのデプロイ・外部 SaaS・自動 CI は作らない | 与件（利用者・ブートキャンプ） | L4 インフラ・実行環境 |
-| 選定した版（土台作成後に追記） | — （土台作成後に追記） | 土台作成時に選定 | — （正はロックファイル） |
+| 選定した版（土台作成後に追記） | 実行環境: Docker の Python 3.15.2（`python:3.15.2-slim-trixie`）、Node.js 26.13.1（`node:26.13.1-trixie-slim`）、PostgreSQL 18.7（`postgres:18.7-trixie`）。backend（`backend/uv.lock`）: FastAPI 0.162.5、Uvicorn 0.54.0、SQLAlchemy 2.1.8、Alembic 1.20.1、psycopg 3.3.9、Pydantic 2.14.3、Claude Agent SDK 0.2.181、openpyxl 3.1.5、pypdfium2 5.15.2、Pillow 13.0.0、pytest 9.2.0、Ruff 0.17.5、mypy 2.4.1。frontend（`frontend/package-lock.json`）: Next.js 16.4.6、React 19.3.1、Tailwind CSS 4.3.5、Base UI 1.9.0（shadcn 4.23.0 の部品）、TypeScript 6.0.3・ESLint 9.39.5（どちらも ADR-006 で最新のメジャーから 1 つ下げた）、Prettier 3.10.1、Vitest 5.1.0、Playwright 1.65.0 | 土台作成時に選定（2026-11-16 にロックファイルから記録） | — （正はロックファイル） |
