@@ -84,7 +84,7 @@ ENV-02 は、課題の範囲では立てない。立てるときに ENV-01 と�
 | 更新 | 1. `docker compose down`（ボリュームは消さない） → 2. 新しいコミットを取り込む → 3. `docker compose up --build`（手順 4 で新しいマイグレーションが当たる） |
 | ロールバック | 1. `docker compose down` → 2. マイグレーションを 1 つ前に戻す（Alembic の downgrade を backend のコンテナで実行） → 3. 1 つ前のコミットに戻す → 4. `docker compose up --build`。データを消す・形を変えるマイグレーションは戻せない場合があるので、その前に §6 の手動のバックアップを取る |
 | リリース承認 | 持たない（開発者 1 人が判断する） |
-| E2E（TC-144） | 開発用とは別のプロジェクト名で立ち上げる: `docker compose -p salt2-e2e -f docker-compose.yml -f docker-compose.e2e.yml up -d --build` → `E2E_BASE_URL=http://localhost:3100 npm --prefix frontend run e2e` → `docker compose -p salt2-e2e -f docker-compose.yml -f docker-compose.e2e.yml down -v`。上書きは backend の起動コマンドを `tests/e2e/serve.py`（LLM だけをスタブに差し替えた AG-01）にし、frontend を 3100 番で開ける。ボリュームが別なので空の DB から始まる。本番のコードにスタブへの切り替えは持たない（ADR-010） |
+| E2E（TC-144） | 開発用とは別のプロジェクト名で立ち上げる: `docker compose -p salt2-e2e -f docker-compose.yml -f docker-compose.e2e.yml up -d --build` → `E2E_BASE_URL=http://localhost:3100 npm --prefix frontend run e2e` → `docker compose -p salt2-e2e -f docker-compose.yml -f docker-compose.e2e.yml down -v`。上書きは backend の起動コマンドを `tests/e2e/serve.py`（LLM だけをスタブに差し替えた AG-01）にし、frontend を 3100 番で開け、backend の APP_ORIGIN を `http://localhost:3100` にする。ボリュームが別なので空の DB から始まる。本番のコードにスタブへの切り替えは持たない（ADR-010） |
 
 ```mermaid
 flowchart LR

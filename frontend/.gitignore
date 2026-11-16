@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Playwright の出力（E2E。ADR-010）
+/test-results/
+/playwright-report/

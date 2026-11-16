@@ -5,3 +5,7 @@ next-env.d.ts
 package-lock.json
 # 凍結したモックは整形の対象外（SPEC.md Commands）。frontend/ の外にあるが、念のため明示する
 ../docs/design/mocks/screens.html
+
+# Playwright の出力（E2E。ADR-010）
+test-results/
+playwright-report/

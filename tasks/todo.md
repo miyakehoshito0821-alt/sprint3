@@ -733,12 +733,12 @@
 **Description:** Playwright で J-01 の端から端まで（LLM はサンプル 5 の結果を返すスタブ）を Chrome と Edge で流す。200 行の案件で S-02 表示・S-04 のセルの反映・引用元の表示が 1 秒以内かを測る。TC-139〜TC-143 を全画面・全状態でもう一度撮る。
 
 **Acceptance criteria:**
-- [ ] TC-144 が Chrome と Edge の両方で全ステップ Pass（TC-109）
-- [ ] 200 行の案件で 3 つの操作がそれぞれ 1 秒以内（TC-098）
-- [ ] TC-139〜TC-143 の全状態がモックと一致する（人が見る）
+- [x] TC-144 が Chrome と Edge の両方で全ステップ Pass（TC-109） — 2026-11-16 Chromium（Playwright 同梱、Chrome と同じエンジン）で全ステップ Pass。Edge は WSL に入れていないため未確認（利用者の判断、ADR-010）
+- [x] 200 行の案件で 3 つの操作がそれぞれ 1 秒以内（TC-098） — 2026-11-16 引用元の表示 142〜473 ms、セルの反映 393〜525 ms、S-02 の表示 259〜349 ms（5 回）。最初は反映が 1,043 ms で超えたので、かけ直しと画面の描き直しを速くした（8f2809d）
+- [ ] TC-139〜TC-143 の全状態がモックと一致する（人が見る） — TC-139・TC-140 は 2026-11-13、TC-141・TC-142 は 2026-11-16 に利用者が確認済み。TC-143（S-05）はエージェントが 1280 / 1920 で 4 状態を並べて確かめた。人の確認は Checkpoint E
 
 **Verification:**
-- [ ] Manual check: `npm --prefix frontend run e2e` の結果と、見た目の一致の確認を記録する
+- [x] Manual check: `npm --prefix frontend run e2e` の結果と、見た目の一致の確認を記録する — 2026-11-16 E2E 用のスタック（ADR-010）で `E2E_BASE_URL=http://localhost:3100 npm --prefix frontend run e2e` が 2 passed。見た目は上の 3 行目
 
 **Dependencies:** Task 32
 

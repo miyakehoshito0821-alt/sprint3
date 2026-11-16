@@ -1,0 +1,27 @@
+# E2E 用の上書き（08-infrastructure.md §5、ADR-010）。開発用とは別のプロジェクト名で立てる:
+#   docker compose -p salt2-e2e -f docker-compose.yml -f docker-compose.e2e.yml up -d --build
+# backend は LLM だけをスタブにした入口で起動し、frontend は 3100 番で開ける（3000 番と重ねない）。
+# 書き方: https://docs.docker.com/reference/compose-file/merge/ （!override）
+
+services:
+  backend:
+    environment:
+      # 画面は 3100 番から開くので、Origin の確認もそれに合わせる（.env の値より優先される）
+      APP_ORIGIN: http://localhost:3100
+    command:
+      [
+        "uv",
+        "run",
+        "--no-sync",
+        "uvicorn",
+        "tests.e2e.serve:app_factory",
+        "--factory",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8000",
+      ]
+
+  frontend:
+    ports: !override
+      - "3100:3000"
