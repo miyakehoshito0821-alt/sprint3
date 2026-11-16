@@ -1,15 +1,18 @@
 """API-14 品目の表、API-15 項目の詳細、API-16 PDF のページ画像（07-api-ipo.md）。"""
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import APIRouter, Response
-from pydantic import BaseModel
-from sqlalchemy import select
+from pydantic import BaseModel, Field
+from sqlalchemy import Engine, delete, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import AuthUser, Db
+from app.agent.tools.standards import load_standards
+from app.agent.tools.workspace import load_lines
+from app.api.cases import load_case_for_update
+from app.api.deps import AuthUser, CurrentUser, Db
 from app.api.documents import CaseWithRerun, case_with_rerun
 from app.api.errors import ApiError
 from app.db.models import (
@@ -25,7 +28,8 @@ from app.db.models import (
     User,
 )
 from app.domain.case_metrics import JST
-from app.domain.validation import FIELDS
+from app.domain.field_edit import normalize_value, value_error
+from app.domain.validation import FIELDS, rejudge
 from app.pdf import page_image_png
 
 router = APIRouter(prefix="/api/v1")
@@ -247,13 +251,17 @@ class FieldDetailOut(BaseModel):
     histories: list[History]
 
 
-def load_field(db: Session, case_id: uuid.UUID, item_id: uuid.UUID, field_name: str) -> LineField:
-    """採用中の実行の品目行の項目。field_name は 11 項目のどれか（違えば E-VALIDATION）。"""
+def check_field_name(field_name: str) -> None:
     if field_name not in FIELDS:
         raise ApiError(
             "E-VALIDATION",
             details=[{"field": "field_name", "rule": "", "message": "11 項目のどれかです"}],
         )
+
+
+def load_field(db: Session, case_id: uuid.UUID, item_id: uuid.UUID, field_name: str) -> LineField:
+    """採用中の実行の品目行の項目。field_name は 11 項目のどれか（違えば E-VALIDATION）。"""
+    check_field_name(field_name)
     case = db.get(Case, case_id)
     line = db.get(ItemLine, item_id)
     if (
@@ -364,3 +372,189 @@ def page_image(document_id: uuid.UUID, page: int, user: AuthUser, db: Db) -> Res
     if image is None:
         raise ApiError("E-INTERNAL", "原本のページを表示できません")
     return Response(content=image, media_type="image/png")
+
+
+# ---------------------------------------------------------------- API-17・API-18
+
+EDIT_STATE_MESSAGE = "確定済みの版は変更できません。確定を解除してください"
+
+
+class FieldChangeOut(BaseModel):
+    affected_fields: list[FieldCell]
+    unresolved_count: Counters
+    new_version: int
+
+
+class FieldEditInput(BaseModel):
+    version: int = Field(ge=1)
+    value: str | None = None
+    candidate_id: uuid.UUID | None = None
+
+
+class ConfirmationInput(BaseModel):
+    version: int = Field(ge=1)
+    comment: str
+
+
+def _invalid(field: str, rule: str, message: str) -> ApiError:
+    return ApiError("E-VALIDATION", message, [{"field": field, "rule": rule, "message": message}])
+
+
+def load_case_for_edit(db: Session, case_id: uuid.UUID, version: int) -> Case:
+    """楽観ロックのうえで、確認中の案件だけを通す（R-10-5, R-12-5）。"""
+    case = load_case_for_update(db, case_id, version)
+    if case.status != "確認中" or case.current_run_id is None:
+        raise ApiError("E-STATE", EDIT_STATE_MESSAGE)
+    return case
+
+
+def run_fields(db: Session, run_id: str) -> list[LineField]:
+    return list(
+        db.scalars(
+            select(LineField)
+            .join(ItemLine, ItemLine.id == LineField.item_line_id)
+            .where(ItemLine.run_id == run_id)
+        )
+    )
+
+
+def rejudge_run(db: Session, run_id: str) -> set[uuid.UUID]:
+    """その実行の全品目行に規則の検証をかけ直し、判定が変わった T-10 の id を返す（R-10-1）。"""
+    db.flush()
+    bind = db.get_bind()
+    engine = bind if isinstance(bind, Engine) else bind.engine
+    judged = rejudge(load_lines(db, run_id), load_standards(engine))
+    stored = {(f.item_line_id, f.field_name): f for f in run_fields(db, run_id)}
+    changed: set[uuid.UUID] = set()
+    for line in judged:
+        for name, state in line.fields.items():
+            field = stored.get((uuid.UUID(line.id), name))
+            if field is None:
+                continue
+            new = (state.judgement, state.rule, state.reason)
+            if (field.judgement, field.rule, field.reason) != new:
+                field.judgement, field.rule, field.reason = new
+                changed.add(field.id)
+    db.flush()
+    return changed
+
+
+def change_out(db: Session, case: Case, field_ids: set[uuid.UUID]) -> FieldChangeOut:
+    fields = run_fields(db, str(case.current_run_id))
+    order = {name: index for index, name in enumerate(FIELDS)}
+    affected = sorted(
+        (f for f in fields if f.id in field_ids),
+        key=lambda f: (str(f.item_line_id), order[f.field_name]),
+    )
+    return FieldChangeOut(
+        affected_fields=[field_cell(f) for f in affected],
+        unresolved_count=count_unresolved(fields),
+        new_version=case.version,
+    )
+
+
+def bump(case: Case) -> None:
+    case.version += 1
+    case.updated_at = datetime.now(UTC)
+
+
+@router.patch("/cases/{case_id}/items/{item_id}/fields/{field_name}", response_model=FieldChangeOut)
+def edit_field(
+    case_id: uuid.UUID,
+    item_id: uuid.UUID,
+    field_name: str,
+    body: FieldEditInput,
+    user: AuthUser,
+    db: Db,
+) -> FieldChangeOut:
+    """API-17。値を直すか候補を選び、全行に検証をかけ直す。"""
+    check_field_name(field_name)
+    by_value = "value" in body.model_fields_set
+    if by_value == (body.candidate_id is not None):
+        raise _invalid("value", "", "入力の内容を確かめてください")  # 画面は片方だけを送る
+    value = normalize_value(body.value)
+    if by_value:
+        message = value_error(field_name, value)
+        if message:
+            raise _invalid("value", "R-10-4", message)
+    case = load_case_for_edit(db, case_id, body.version)
+    field = load_field(db, case.id, item_id, field_name)
+    before = field.value
+    if body.candidate_id is not None:
+        candidate = db.get(FieldConflict, body.candidate_id)
+        if candidate is None or candidate.line_field_id != field.id:
+            raise ApiError("E-NOT-FOUND")
+        value = candidate.candidate_value
+        db.execute(delete(FieldCitation).where(FieldCitation.line_field_id == field.id))
+        db.add(  # 選んだ候補の書類・位置を引用元にする（R-10-6）
+            FieldCitation(
+                id=uuid.uuid4(),
+                line_field_id=field.id,
+                document_id=candidate.document_id,
+                location=candidate.location,
+                page=candidate.page,
+                text_snippet=candidate.text_snippet,
+                sort_order=0,
+            )
+        )
+    field.value = value
+    field.is_manually_edited = True
+    field.confirmed_comment = field.confirmed_by = field.confirmed_at = None  # R-11-3
+    db.add(
+        FieldHistory(
+            id=uuid.uuid4(),
+            line_field_id=field.id,
+            user_id=user.id,
+            action_type="pick_candidate" if body.candidate_id is not None else "edit",
+            before_value=before,
+            after_value=value,
+        )
+    )
+    changed = rejudge_run(db, str(case.current_run_id)) | {field.id}
+    bump(case)
+    db.flush()
+    return change_out(db, case, changed)
+
+
+@router.post(
+    "/cases/{case_id}/items/{item_id}/fields/{field_name}/confirmations",
+    response_model=FieldChangeOut,
+)
+def confirm_field(
+    case_id: uuid.UUID,
+    item_id: uuid.UUID,
+    field_name: str,
+    body: ConfirmationInput,
+    user: AuthUser,
+    db: Db,
+) -> FieldChangeOut:
+    """API-18。値を変えずに、コメントつきで確認済みにする。"""
+    check_field_name(field_name)
+    comment = body.comment.strip()
+    if not comment:
+        raise _invalid("comment", "R-11-1", "理由のコメントを入力してください")
+    if len(comment) > 500:
+        raise _invalid("comment", "", "入力の内容を確かめてください")
+    case = load_case_for_edit(db, case_id, body.version)
+    field = load_field(db, case.id, item_id, field_name)
+    if field.judgement == "ok" or field.confirmed_at is not None:
+        raise ApiError("E-STATE", "この項目は確認済みにする対象ではありません")
+    confirm(field, user, comment)
+    db.add(
+        FieldHistory(
+            id=uuid.uuid4(),
+            line_field_id=field.id,
+            user_id=user.id,
+            action_type="confirm",
+            comment=comment,
+        )
+    )
+    bump(case)
+    db.flush()
+    return change_out(db, case, {field.id})
+
+
+def confirm(field: LineField, user: CurrentUser, comment: str) -> None:
+    field.confirmed_comment = comment
+    field.confirmed_by = user.id
+    field.confirmed_at = datetime.now(UTC)

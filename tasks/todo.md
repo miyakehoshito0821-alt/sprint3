@@ -555,12 +555,12 @@
 **Description:** 値の手修正（外径・肉厚は mm の数字、規則の検証をかけ直して影響する項目を返す）、候補から選ぶ、コメントつきの確認済み、T-13 の記録を作る。確認済みの項目の値を直すと確認済みが外れる。
 
 **Acceptance criteria:**
-- [ ] 寸法表に無い肉厚を直すと警告が OK に変わる。候補を選ぶと値が入り、手修正として残る（TC-053, TC-057）
-- [ ] 確認中以外では直せず、外径・肉厚が数字でなければ E-VALIDATION（TC-056, TC-081）
-- [ ] コメントが空では確認済みにできず、入れると操作者・日時・コメントが残る。確認済みの項目を直すと 3 カラムが null に戻る（TC-058, TC-059, TC-136 の T-10）
+- [x] 寸法表に無い肉厚を直すと警告が OK に変わる。候補を選ぶと値が入り、手修正として残る（TC-053, TC-057）
+- [x] 確認中以外では直せず、外径・肉厚が数字でなければ E-VALIDATION（TC-056, TC-081）
+- [x] コメントが空では確認済みにできず、入れると操作者・日時・コメントが残る。確認済みの項目を直すと 3 カラムが null に戻る（TC-058, TC-059, TC-136 の T-10）
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc053 or tc056 or tc057 or tc058 or tc059 or tc081 or tc136"`
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc053 or tc056 or tc057 or tc058 or tc059 or tc081 or tc136"`
 
 **Dependencies:** Task 23
 

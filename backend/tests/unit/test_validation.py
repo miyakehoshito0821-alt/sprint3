@@ -14,6 +14,7 @@ from app.domain.validation import (
     is_open_line,
     lookup_standard,
     open_count,
+    rejudge,
     validate,
 )
 
@@ -252,6 +253,46 @@ def test_choosing_a_candidate_clears_the_conflict() -> None:
     again = validate(merged, TABLE)
 
     assert judged(again) == {}
+
+
+# ---------------------------------------------------------------- 手修正のあとのかけ直し（R-10-1）
+
+
+def test_tc053_rejudging_after_fixing_the_wall_thickness_turns_the_warning_ok() -> None:
+    lines = validate([line(1, wt="5.54")], TABLE)
+    assert judged(lines)[(1, "wt")][1] == "b"
+    lines[0].fields["wt"].value = "7.11"
+    lines[0].fields["wt"].manually_edited = True
+
+    again = rejudge(lines, TABLE)
+
+    assert judged(again) == {}
+
+
+def test_rejudging_does_not_merge_lines_from_different_documents() -> None:
+    excel = line(1, document="doc-x", file_name="Item.xlsx")
+    pdf = line(2, document="doc-p", file_name="Spec.pdf")
+
+    again = rejudge([excel, pdf], TABLE)
+
+    assert [ln.line_no for ln in again] == [1, 2]
+    assert (again[0].fields["od"].rule, again[1].fields["od"].rule) == ("e", "e")  # 重複は見る
+
+
+def test_rejudging_keeps_an_untouched_conflict_and_drops_it_once_edited() -> None:
+    merged = validate(
+        [line(1, document="doc-x", qty="40"), line(2, document="doc-p", qty="42")], TABLE
+    )
+
+    kept = rejudge(merged, TABLE)
+    merged[0].fields["qty"].manually_edited = True  # 空欄のまま手修正した
+    edited = rejudge(merged, TABLE)
+
+    assert kept[0].fields["qty"].rule == "d"
+    assert (edited[0].fields["qty"].rule, edited[0].fields["qty"].reason) == (
+        "a",
+        "必須項目「数量」が空欄です",
+    )
 
 
 def test_tc129_open_lines_and_open_count() -> None:

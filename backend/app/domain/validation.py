@@ -264,19 +264,36 @@ def _pick(findings: list[tuple[str, str, str]]) -> tuple[str, str, str]:
     return min(findings, key=lambda f: (-SEVERITY[f[0]], RULE_ORDER.index(f[1])))
 
 
-def validate(lines: list[LineState], table: StandardsTable) -> list[LineState]:
-    """まとめてから、すべての品目行のすべての項目に判定を付けた新しい行を返す（入力は変えない）。"""
-    result = _merge(copy.deepcopy(lines))
-    found = {line.id: _findings(line, table) for line in result}
-    _mark_duplicates(result, found)
-    for line in result:
+def _judge(lines: list[LineState], table: StandardsTable) -> list[LineState]:
+    found = {line.id: _findings(line, table) for line in lines}
+    _mark_duplicates(lines, found)
+    for line in lines:
         for name, item in line.fields.items():
             hits = found[line.id].get(name)
             if hits:
                 item.judgement, item.rule, item.reason = _pick(hits)
             else:
                 item.judgement, item.rule, item.reason = "ok", None, None
-    return result
+    return lines
+
+
+def validate(lines: list[LineState], table: StandardsTable) -> list[LineState]:
+    """まとめてから、すべての品目行のすべての項目に判定を付けた新しい行を返す（入力は変えない）。"""
+    return _judge(_merge(copy.deepcopy(lines)), table)
+
+
+def rejudge(lines: list[LineState], table: StandardsTable) -> list[LineState]:
+    """手修正のあとのかけ直し（R-10-1、API-17）。入力は変えない。
+
+    行はまとめない。(d) はかけ直さない: 手修正した項目は候補を見ずに判定し、
+    手を付けていない食い違いの項目は、値が空欄で候補があるので (d) のまま残る。
+    """
+    result = copy.deepcopy(lines)
+    for line in result:
+        for item in line.fields.values():
+            if item.manually_edited:
+                item.candidates = []
+    return _judge(result, table)
 
 
 def is_open_field(item: FieldState) -> bool:
