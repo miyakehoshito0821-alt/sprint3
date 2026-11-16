@@ -712,13 +712,13 @@
 **Description:** 全操作を並べて共通エラー（E-UNAUTHORIZED・E-FORBIDDEN・E-VALIDATION・E-NOT-FOUND・E-STALE・E-STATE・E-INTERNAL）が届くことを確かめる表のテストを作り、各タスクで当てていない操作を埋める。10 種類の操作の記録、200 行のちょうどと超え、ネットワークの分離も確かめる。
 
 **Acceptance criteria:**
-- [ ] TC-086〜TC-093 が全操作で通る（07 の各操作のエラーの表と 1 対 1）
-- [ ] 10 種類の操作すべてに操作者と日時が残る（TC-106）。200 行ちょうどは受け付け、201 は拒む（TC-100 の行の部分）
-- [ ] ホストから 8000・5432 に届かず、db のコンテナから外へ出られない（TC-110）
+- [x] TC-086〜TC-093 が全操作で通る（07 の各操作のエラーの表と 1 対 1）
+- [x] 10 種類の操作すべてに操作者と日時が残る（TC-106）。200 行ちょうどは受け付け、201 は拒む（TC-100 の行の部分）
+- [x] ホストから 8000・5432 に届かず、db のコンテナから外へ出られない（TC-110）
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration`
-- [ ] Manual check: TC-110 の db から外への通信
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/integration`
+- [x] Manual check: TC-110 の db から外への通信 — 2026-11-16 エージェントが確かめた: ホストから localhost:8000・5432 はつながらない。db から 1.1.1.1:80 は Network is unreachable（既定の経路が無い）。比べると backend は edge から外へ出られる（Claude API のため。設計どおり）
 
 **Dependencies:** Task 31
 
