@@ -17,7 +17,7 @@ from app.agent.guardrails import RunLimits
 from app.agent.job import AgentFn, JobRegistry
 from app.agent.orchestrator import make_ag01
 from app.agent.recovery import recover_interrupted_runs
-from app.api import auth, case_detail, cases, documents, items, runs
+from app.api import auth, case_detail, cases, confirm, documents, items, runs
 from app.api.errors import install_error_handlers
 from app.api.middleware import make_guard
 from app.config import ENV_EXAMPLE_PATH, MissingSettingsError, load_settings
@@ -59,6 +59,7 @@ def create_app(
     app.include_router(case_detail.router)
     app.include_router(runs.router)
     app.include_router(items.router)
+    app.include_router(confirm.router)
     return app
 
 

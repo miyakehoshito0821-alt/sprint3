@@ -618,12 +618,12 @@
 **Description:** 未解消 0 で確定し版（v1, v2…）を作って中身を T-15 に凍結する、理由つきで確定を解除する、を作る。案件の状態遷移の表（T-03）に無い遷移をすべて拒む。
 
 **Acceptance criteria:**
-- [ ] 警告が 1 つ残る間・書類を変えて再実行していない間・品目 0 行では確定できない（TC-060, TC-082, TC-083）
-- [ ] 確定で v1・確定日時・確定者が残り、確定済みでは値・書類・案件情報を変えられない（TC-061, TC-062）
-- [ ] 理由が空では解除できず、解除 → 再確定で v2 になり v1 も残る。表に無い遷移は拒まれる（TC-063, TC-064, TC-135）
+- [x] 警告が 1 つ残る間・書類を変えて再実行していない間・品目 0 行では確定できない（TC-060, TC-082, TC-083）
+- [x] 確定で v1・確定日時・確定者が残り、確定済みでは値・書類・案件情報を変えられない（TC-061, TC-062）
+- [x] 理由が空では解除できず、解除 → 再確定で v2 になり v1 も残る。表に無い遷移は拒まれる（TC-063, TC-064, TC-135）
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc060 or tc061 or tc062 or tc063 or tc064 or tc082 or tc083" && docker compose exec backend uv run pytest tests/unit -k tc135`
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc060 or tc061 or tc062 or tc063 or tc064 or tc082 or tc083" && docker compose exec backend uv run pytest tests/unit -k tc135`
 
 **Dependencies:** Task 26
 

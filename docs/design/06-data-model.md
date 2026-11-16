@@ -440,7 +440,7 @@ stateDiagram-v2
 | id | uuid | NO | アプリで生成 | PK | 主キー | 方針 |
 | case_id | uuid | NO | — | FK → T-03.id | 案件 | F-12 |
 | version_no | integer | NO | — | CHECK (version_no >= 1) | 版番号（案件ごとに 1 から） | R-12-4 |
-| snapshot_data | jsonb | NO | — | | 確定した時点の Item List の全行。各行は 13 列（No・11 項目・引用元列の文字列。R-13-5 の形）。Excel はここから作る | R-12-5, R-13-1, R-13-5 |
+| snapshot_data | jsonb | NO | — | | 確定した時点の Item List の全行。`{"rows": [[No（整数）, 11 項目の値（文字列か null）, 引用元列（文字列）], …]}` で、各行は 13 列（R-13-5 の形）。引用元列は項目の並び → 引用元の順に「ファイル名 位置」を重複なく `; ` でつなぐ。Excel はここから作る | R-12-5, R-13-1, R-13-5 |
 | line_count | integer | NO | — | CHECK (line_count >= 1) | 行数（品目 0 行では確定できない。R-12-3） | R-12-3 |
 | confirmed_by | uuid | NO | — | FK → T-01.id | 確定者 | R-12-4 |
 | confirmed_at | timestamptz | NO | now() | | 確定日時 | R-12-4 |
