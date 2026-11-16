@@ -24,7 +24,10 @@ def get_db(request: Request) -> Iterator[DbSession]:
         yield db
 
 
-Db = Annotated[DbSession, Depends(get_db)]
+# scope="function": コミットを応答の前に済ませる。既定の "request" では応答のあとに
+# コミットされ、すぐ次のリクエストから見えない・コミットの失敗が利用者に届かない
+# （https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-with-yield/）
+Db = Annotated[DbSession, Depends(get_db, scope="function")]
 
 
 @dataclass(frozen=True)
