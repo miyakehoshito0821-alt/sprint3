@@ -514,12 +514,12 @@
 **Description:** 採用中の実行の全品目行と全項目（FieldCell、Counters）を一括で返す API-14、引用元・候補・項目の履歴を返す API-15、引用元の PDF のページを PNG で返す API-16 を作る。
 
 **Acceptance criteria:**
-- [ ] PDF・.xlsx・.eml の引用元が、それぞれページ・シートとセル番地とセルの値・本文の該当行で返る（TC-049〜TC-051 の backend の部分）
-- [ ] inch から換算した項目の引用元に原本の inch 表記が返る（TC-052）
-- [ ] 無い案件・項目・ページは E-NOT-FOUND
+- [x] PDF・.xlsx・.eml の引用元が、それぞれページ・シートとセル番地とセルの値・本文の該当行で返る（TC-049〜TC-051 の backend の部分）
+- [x] inch から換算した項目の引用元に原本の inch 表記が返る（TC-052）
+- [x] 無い案件・項目・ページは E-NOT-FOUND
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc049 or tc050 or tc051 or tc052 or api14 or api16"`
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc049 or tc050 or tc051 or tc052 or api14 or api16"`
 
 **Dependencies:** Task 20
 
