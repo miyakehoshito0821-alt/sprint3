@@ -638,12 +638,12 @@
 **Description:** 最新の版から 13 列 1 シートの Item List を openpyxl で作って返す。引用元列は R-13-5 の組み立て、ファイル名は `{案件名}_ItemList_v{版番号}.xlsx`。確定済み以外では出力しない。
 
 **Acceptance criteria:**
-- [ ] 1 シート・13 列で検証の判定を含まない。ファイル名が決まりどおり（TC-065, TC-066）
-- [ ] 手で足した行は「手入力」、3 つの書類から読んだ行は重複なく `; ` でつながる（TC-068, TC-069, TC-133）
-- [ ] 未実行・実行中・確認中・失敗ではすべて E-STATE で、ファイルが返らない（TC-067, TC-107）
+- [x] 1 シート・13 列で検証の判定を含まない。ファイル名が決まりどおり（TC-065, TC-066）
+- [x] 手で足した行は「手入力」、3 つの書類から読んだ行は重複なく `; ` でつながる（TC-068, TC-069, TC-133）
+- [x] 未実行・実行中・確認中・失敗ではすべて E-STATE で、ファイルが返らない（TC-067, TC-107）
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc065 or tc066 or tc067 or tc068 or tc069 or tc107" && docker compose exec backend uv run pytest tests/unit -k tc133`
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc065 or tc066 or tc067 or tc068 or tc069 or tc107" && docker compose exec backend uv run pytest tests/unit -k tc133`
 
 **Dependencies:** Task 28
 

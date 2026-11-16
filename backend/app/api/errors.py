@@ -32,6 +32,10 @@ VALIDATION_MESSAGES: dict[tuple[str, str], str] = {
 }
 INTERNAL_MESSAGES: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/sessions"): "ログインできませんでした。もう一度お試しください",
+    (
+        "GET",
+        "/api/v1/cases/{case_id}/versions/latest/excel",
+    ): "Excel を作れませんでした。もう一度お試しください",
 }
 
 

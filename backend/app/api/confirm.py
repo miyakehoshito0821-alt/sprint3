@@ -3,8 +3,9 @@
 import uuid
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import quote
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -16,11 +17,10 @@ from app.api.items import count_unresolved, run_fields
 from app.db.history import record_case_history
 from app.db.models import Case, CaseVersion, Document, FieldCitation, ItemLine, LineField
 from app.domain.case_state import check_transition
+from app.domain.item_list_excel import build_workbook, excel_file_name, source_reference
 from app.domain.validation import FIELDS
 
 router = APIRouter(prefix="/api/v1/cases")
-
-MANUAL_SOURCE = "手入力"  # R-13-5、ADR-003
 
 
 class ConfirmInput(BaseModel):
@@ -70,11 +70,7 @@ def build_snapshot(db: Session, run_id: str) -> list[list[Any]]:
         )
     rows: list[list[Any]] = []
     for line in lines:
-        if line.is_manually_added:
-            source = MANUAL_SOURCE
-        else:  # 項目の並び → 引用元の順。重複を除いて「; 」でつなぐ
-            seen = dict.fromkeys(text for _, _, text in sorted(sources.get(line.id, [])))
-            source = "; ".join(seen)
+        source = source_reference(sources.get(line.id, []), manual=line.is_manually_added)
         rows.append([line.line_no, *(values.get((line.id, name)) for name in FIELDS), source])
     return rows
 
@@ -175,3 +171,36 @@ def unconfirm_case(
     )
     db.flush()
     return UnconfirmOut(case=summarize(db, case))
+
+
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+@router.get("/{case_id}/versions/latest/excel")
+def latest_excel(case_id: uuid.UUID, user: AuthUser, db: Db) -> Response:
+    """API-23。最新の版の Item List を 1 シート・13 列の .xlsx で返す（R-13-1〜R-13-4、N-11）。"""
+    case = db.get(Case, case_id)
+    if case is None:
+        raise ApiError("E-NOT-FOUND")
+    if case.status != "確定済み":
+        raise ApiError("E-STATE", "確定済みの案件だけ出力できます")
+    latest = db.scalar(
+        select(CaseVersion)
+        .where(CaseVersion.case_id == case.id)
+        .order_by(CaseVersion.version_no.desc())
+        .limit(1)
+    )
+    if latest is None:
+        raise ApiError("E-STATE", "確定済みの案件だけ出力できます")
+    content = build_workbook(latest.snapshot_data["rows"])
+    name = excel_file_name(case.name, latest.version_no)
+    fallback = f"ItemList_v{latest.version_no}.xlsx"  # RFC 5987 の filename* を読めない相手向け
+    return Response(
+        content=content,
+        media_type=XLSX,
+        headers={
+            "Content-Disposition": (
+                f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{quote(name, safe='')}"
+            )
+        },
+    )
