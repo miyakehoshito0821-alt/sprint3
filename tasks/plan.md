@@ -69,7 +69,7 @@
 ### Phase 5: J-01-6 確定と Excel
 - [x] Task 28: 確定と確定解除（API-21, API-22）
 - [x] Task 29: 確定版 Excel（API-23）
-- [ ] Task 30: S-04 の確定・解除・Excel と S-03 の確定の履歴
+- [x] Task 30: S-04 の確定・解除・Excel と S-03 の確定の履歴
 
 ### Checkpoint D: 確認から確定まで
 - [ ] 実行の結果を S-04 で直し、確定し、Excel を落とせる

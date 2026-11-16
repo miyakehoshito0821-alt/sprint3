@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({
 
 import { ReviewView } from "@/components/review/review";
 import { ToastProvider } from "@/components/toast";
-import { FIELD_NAMES, type FieldCell, type FieldName } from "@/lib/api/items";
+import { FIELD_NAMES, type FieldCell, type FieldName, type Items } from "@/lib/api/items";
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status });
@@ -45,7 +45,7 @@ function line(
   };
 }
 
-function items(over: Record<string, unknown> = {}) {
+function items(over: Partial<Items> = {}): Items {
   return {
     case: {
       id: "c1",
@@ -80,7 +80,7 @@ function items(over: Record<string, unknown> = {}) {
     latest_version: null,
     last_run_finished_at: "2026-11-12T01:06:00Z",
     ...over,
-  };
+  } as Items;
 }
 
 function detail(over: Record<string, unknown> = {}) {
@@ -759,5 +759,187 @@ describe("行の追加（E-14）と削除（E-15）", () => {
     expect(screen.queryByRole("button", { name: "削除" })).toBeNull();
     expect(screen.queryByLabelText("値を直す")).toBeNull();
     expect(screen.queryByRole("button", { name: "確認済みにする" })).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------- Task 30: 確定・解除・Excel（API-21〜API-23）
+
+function clearItems() {
+  const data = items({ unresolved_count: { warn: 0, check: 0 } });
+  data.lines = [line("i1", 1), line("i2", 2)];
+  return data;
+}
+
+function confirmedItems() {
+  const data = clearItems();
+  data.case.status = "確定済み";
+  return {
+    ...data,
+    latest_version: {
+      version_no: 1,
+      confirmed_at: "2026-11-12T01:30:00Z",
+      confirmed_by_name: "山田 太郎",
+    },
+  };
+}
+
+describe("確定（E-08 → E-23）", () => {
+  it("確認ダイアログで確定すると API-21 を呼び、確定済みの表示に切り替える", async () => {
+    let confirmed = false;
+    const calls = routeEdits((call) => {
+      if (call.url.endsWith("/confirm")) {
+        confirmed = true;
+        return json({ case: { ...clearItems().case, status: "確定済み" }, version_no: 1 });
+      }
+      if (call.url.endsWith("/items") && call.method === "GET")
+        return json(confirmed ? confirmedItems() : clearItems());
+      return undefined;
+    });
+    renderView();
+    await screen.findByRole("table");
+
+    fireEvent.click(screen.getByRole("button", { name: "確定する" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("確定しますか")).toBeTruthy();
+    expect(
+      within(dialog).getByText(
+        "品目 2 行を v1 として確定します。確定した版は読み取り専用になり、Excel をダウンロードできるようになります",
+      ),
+    ).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "確定する" }));
+
+    expect(await screen.findByText("v1 として確定しました")).toBeTruthy();
+    expect(calls.find((c) => c.url.endsWith("/confirm"))?.body).toEqual({ version: 5 });
+    expect(
+      await screen.findByText(
+        "確定済みの版です（読み取り専用）。値・書類・案件情報を変えるには、確定を解除してください",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("確定版 v1 ・ 2026-11-12 10:30 山田 太郎")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "確定する" })).toBeNull();
+  });
+
+  it("確定を拒まれたら、ダイアログを閉じて E-09 に文言を出す", async () => {
+    const message = "書類が変更されたため、再実行が完了するまで確定できません";
+    routeEdits(
+      (call) =>
+        call.url.endsWith("/confirm")
+          ? json({ error: { code: "E-STATE", message, details: [] } }, 409)
+          : undefined,
+      clearItems(),
+    );
+    renderView();
+    await screen.findByRole("table");
+    fireEvent.click(screen.getByRole("button", { name: "確定する" }));
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "確定する" }),
+    );
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.querySelector('[data-id="S-04.E-09"]')?.textContent).toBe(message);
+  });
+});
+
+describe("確定済み（E-24, E-25 → E-29）", () => {
+  it("確定済みでは解除と Excel のボタンを出し、確定まで残りを出さない", async () => {
+    routeEdits(() => undefined, confirmedItems());
+    renderView();
+    await screen.findByRole("table");
+
+    expect(screen.getByRole("button", { name: "確定を解除" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Excel をダウンロード" })).toBeTruthy();
+    expect(document.querySelector('[data-id="S-04.E-03"]')).toBeNull();
+  });
+
+  it("解除の理由が空なら送らずに欄の直下に文言を出し、入れると API-22 を呼ぶ", async () => {
+    let undone = false;
+    const calls = routeEdits((call) => {
+      if (call.url.endsWith("/unconfirm")) {
+        undone = true;
+        return json({ case: { ...clearItems().case } });
+      }
+      if (call.url.endsWith("/items") && call.method === "GET")
+        return json(undone ? clearItems() : confirmedItems());
+      return undefined;
+    });
+    renderView();
+    await screen.findByRole("table");
+
+    fireEvent.click(screen.getByRole("button", { name: "確定を解除" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("確定を解除しますか")).toBeTruthy();
+    expect(
+      within(dialog).getByText(
+        "状態が確認中に戻ります。これまでの版は残ります。解除する理由を入力してください",
+      ),
+    ).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "解除する" }));
+    expect(await within(dialog).findByText("理由を入力してください")).toBeTruthy();
+    expect(calls.some((c) => c.url.endsWith("/unconfirm"))).toBe(false);
+
+    fireEvent.change(
+      within(dialog).getByPlaceholderText("例: 顧客から数量の訂正メールが届いたため"),
+      {
+        target: { value: "数量の訂正" },
+      },
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "解除する" }));
+
+    expect(await screen.findByText("確定を解除しました")).toBeTruthy();
+    expect(calls.find((c) => c.url.endsWith("/unconfirm"))?.body).toEqual({
+      version: 5,
+      reason: "数量の訂正",
+    });
+    expect(await screen.findByRole("button", { name: "確定する" })).toBeTruthy();
+  });
+
+  it("Excel をダウンロードすると、決まりどおりのファイル名で保存する（R-13-2）", async () => {
+    const name = "EPC-A 社 配管_ItemList_v1.xlsx";
+    routeEdits(
+      (call) =>
+        call.url.endsWith("/versions/latest/excel")
+          ? new Response("xlsx", {
+              status: 200,
+              headers: {
+                "Content-Disposition": `attachment; filename="ItemList_v1.xlsx"; filename*=UTF-8''${encodeURIComponent(name)}`,
+              },
+            })
+          : undefined,
+      confirmedItems(),
+    );
+    const saved: string[] = [];
+    vi.stubGlobal(
+      "URL",
+      Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => {} }),
+    );
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      saved.push(this.download);
+    });
+    renderView();
+    await screen.findByRole("table");
+
+    fireEvent.click(screen.getByRole("button", { name: "Excel をダウンロード" }));
+
+    await waitFor(() => expect(saved).toEqual([name]));
+    click.mockRestore();
+  });
+
+  it("Excel を作れなかったらトーストを出す", async () => {
+    const message = "Excel を作れませんでした。もう一度お試しください";
+    routeEdits(
+      (call) =>
+        call.url.endsWith("/versions/latest/excel")
+          ? json({ error: { code: "E-INTERNAL", message, details: [] } }, 500)
+          : undefined,
+      confirmedItems(),
+    );
+    renderView();
+    await screen.findByRole("table");
+
+    fireEvent.click(screen.getByRole("button", { name: "Excel をダウンロード" }));
+
+    expect(await screen.findByText(message)).toBeTruthy();
   });
 });

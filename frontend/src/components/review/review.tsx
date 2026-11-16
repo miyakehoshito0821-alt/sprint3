@@ -1,6 +1,6 @@
 "use client";
 
-// S-04 確認・修正（04-screens.md S-04、モック #S-04）。確定・解除・Excel の操作は Task 30 で足す
+// S-04 確認・修正（04-screens.md S-04、モック #S-04）
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -25,12 +25,15 @@ import {
   type Items,
 } from "@/lib/api/items";
 import { useApiErrorHandler } from "@/lib/api/use-api-error";
+import { confirmCase, downloadExcel, unconfirmCase } from "@/lib/api/versions";
 import { formatDateTime } from "@/lib/format";
 import { COMMON } from "@/lib/messages";
 
+import { ConfirmDialog } from "./confirm-dialog";
 import { FieldEditor, type EditorErrors } from "./field-editor";
 import { ItemTable, type Selection } from "./item-table";
 import { RemainCounter, blockedReason } from "./remain-counter";
+import { UnconfirmDialog } from "./unconfirm-dialog";
 import { SidePanel } from "./side-panel";
 
 function subtitle(items: Items): string {
@@ -84,6 +87,11 @@ export function ReviewView({ caseId }: { caseId: string }) {
   const [detailTick, setDetailTick] = useState(0);
   const [errors, setErrors] = useState<EditorErrors>({ value: null, comment: null });
   const valueRef = useRef<HTMLInputElement>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [unconfirming, setUnconfirming] = useState(false);
+  const [unconfirmError, setUnconfirmError] = useState<string | null>(null);
+  const [stateError, setStateError] = useState<string | null>(null); // API-21 の E-STATE（E-09）
+  const [pending, setPending] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -258,6 +266,74 @@ export function ReviewView({ caseId }: { caseId: string }) {
       .catch((caught: unknown) => failed(caught, null));
   }
 
+  /** 確定・解除のあとは API-14 を取り直して、表示を切り替える */
+  function reload() {
+    setSelection(null);
+    setDetail(null);
+    setTick((n) => n + 1);
+  }
+
+  function confirmVersion() {
+    if (!items) return;
+    setPending(true);
+    confirmCase(caseId, items.case.version)
+      .then((result) => {
+        setConfirming(false);
+        setStateError(null);
+        reload();
+        toast(`v${result.version_no} として確定しました`);
+      })
+      .catch((caught: unknown) => {
+        setConfirming(false);
+        if (caught instanceof ApiError && caught.code === "E-STATE") {
+          setStateError(caught.message); // ダイアログを閉じ、E-09 に出す（API-21）
+          return;
+        }
+        failed(caught, null);
+      })
+      .finally(() => setPending(false));
+  }
+
+  function unconfirmVersion(reason: string) {
+    if (!items) return;
+    setPending(true);
+    unconfirmCase(caseId, items.case.version, reason)
+      .then(() => {
+        setUnconfirming(false);
+        setUnconfirmError(null);
+        reload();
+        toast("確定を解除しました");
+      })
+      .catch((caught: unknown) => {
+        if (caught instanceof ApiError && caught.code === "E-VALIDATION") {
+          setUnconfirmError(caught.details[0]?.message ?? caught.message);
+          return;
+        }
+        setUnconfirming(false);
+        failed(caught, null);
+      })
+      .finally(() => setPending(false));
+  }
+
+  function saveExcel() {
+    downloadExcel(caseId)
+      .then(({ blob, fileName }) => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = fileName; // R-13-2
+        link.click();
+        URL.revokeObjectURL(url);
+      })
+      .catch((caught: unknown) => {
+        if (caught instanceof ApiError && caught.code === "E-INTERNAL") {
+          toast(caught.message);
+          return;
+        }
+        failed(caught, null);
+      });
+  }
+
   function focusEditor(next: Selection) {
     select(next);
     setTimeout(() => valueRef.current?.focus(), 0); // ダブルクリックで E-30 へ（S-04 アクセシビリティ）
@@ -283,7 +359,9 @@ export function ReviewView({ caseId }: { caseId: string }) {
   const counts = items?.unresolved_count ?? { warn: 0, check: 0 };
   const confirmed = items?.case.status === "確定済み";
   const blocked =
-    items && !confirmed ? blockedReason(counts, items.case.needs_rerun, lines.length) : null;
+    items && !confirmed
+      ? (stateError ?? blockedReason(counts, items.case.needs_rerun, lines.length))
+      : null;
 
   return (
     <div>
@@ -319,7 +397,25 @@ export function ReviewView({ caseId }: { caseId: string }) {
               counts={counts}
               needsRerun={items.case.needs_rerun}
               lineCount={lines.length}
+              onConfirm={() => setConfirming(true)}
             />
+          ) : null}
+          {items && confirmed ? (
+            <>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setUnconfirmError(null);
+                  setUnconfirming(true);
+                }}
+                data-id="S-04.E-25"
+              >
+                確定を解除
+              </Button>
+              <Button onClick={saveExcel} data-id="S-04.E-24">
+                Excel をダウンロード
+              </Button>
+            </>
           ) : null}
         </div>
       </div>
@@ -403,6 +499,24 @@ export function ReviewView({ caseId }: { caseId: string }) {
           />
         </Card>
       </div>
+      <ConfirmDialog
+        open={confirming}
+        lineCount={lines.length}
+        nextVersion={(items?.case.latest_version_no ?? 0) + 1}
+        pending={pending}
+        onClose={() => setConfirming(false)}
+        onConfirm={confirmVersion}
+      />
+      {unconfirming ? (
+        <UnconfirmDialog
+          open
+          pending={pending}
+          error={unconfirmError}
+          onClose={() => setUnconfirming(false)}
+          onUnconfirm={unconfirmVersion}
+          onError={setUnconfirmError}
+        />
+      ) : null}
     </div>
   );
 }
