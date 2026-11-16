@@ -77,7 +77,9 @@ Build:              npm --prefix frontend run build
 
 # 手で流す（every-commit には入れない）
 評価・実API:        docker compose exec backend uv run pytest tests/eval -m real_api   # 実際の Claude API。費用がかかる。流す前に利用者に聞く
-E2E・見た目:        npm --prefix frontend run e2e              # playwright test e2e/（docker compose up 済みの http://localhost:3000 に対して）
+E2E・見た目:        docker compose -p salt2-e2e -f docker-compose.yml -f docker-compose.e2e.yml up -d --build
+                    E2E_BASE_URL=http://localhost:3100 npm --prefix frontend run e2e   # playwright test e2e/（LLM はスタブ。ADR-010）
+                    docker compose -p salt2-e2e -f docker-compose.yml -f docker-compose.e2e.yml down -v
 マイグレーション戻し: docker compose exec backend uv run alembic downgrade -1
 ```
 
