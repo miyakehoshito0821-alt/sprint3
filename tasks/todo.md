@@ -286,7 +286,7 @@
 
 **Verification:**
 - [x] Tests pass: `docker compose exec backend uv run pytest tests/unit -k fixtures`（正解 JSON の形の検査）
-- [ ] Manual check: 各サンプルを開いて、特徴が入っていることを人が見る — 2026-11-15 エージェントがスキャン PDF を画像にして、かすれ 1 箇所と他の欄が読めることを確かめた。利用者の確認は Checkpoint C で
+- [x] Manual check: 各サンプルを開いて、特徴が入っていることを人が見る — 2026-11-15 エージェントがスキャン PDF を画像にして、かすれ 1 箇所と他の欄が読めることを確かめた。利用者の確認は Checkpoint C で。2026-11-16 評価・実API（EVAL-01〜05）がサンプル 1〜5 の正解と照らして合格し、Checkpoint E で利用者が承認
 
 **Dependencies:** Task 3
 
@@ -449,7 +449,7 @@
 
 **Verification:**
 - [x] Tests pass: `docker compose exec backend uv run pytest tests/unit -k match_rate`
-- [ ] Manual check（利用者が流す。Checkpoint C で）: `docker compose exec backend uv run pytest tests/eval -m real_api` の結果を記録する
+- [x] Manual check（利用者が流す。Checkpoint C で）: `docker compose exec backend uv run pytest tests/eval -m real_api` の結果を記録する。2026-11-16 利用者が実施: 6 passed in 373s
 
 **Dependencies:** Task 20, Task 13
 
@@ -469,7 +469,7 @@
 
 **Verification:**
 - [x] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc147 or tc148 or tc149 or tc150" && docker compose exec backend uv run pytest tests/eval -m stub`
-- [ ] Manual check（利用者が流す。Checkpoint C で）: `docker compose exec backend uv run pytest tests/eval -m real_api -s` を流し直し、結果を記録する
+- [x] Manual check（利用者が流す。Checkpoint C で）: `docker compose exec backend uv run pytest tests/eval -m real_api -s` を流し直し、結果を記録する。2026-11-16 利用者が実施: 6 passed in 373s（ADR-009 の修正のあと）
 
 **Dependencies:** Task 21
 
@@ -689,11 +689,11 @@
 **Acceptance criteria:**
 - [x] 同じ月の 4 件（確定 3、期限内 2）で件数・遵守率・平均作業時間が期待どおり。削除した案件は数えない（TC-076, TC-077, TC-134）
 - [x] 95% 未満の月が文字と色で未達と示される（TC-078）
-- [ ] TC-143 の 4 状態がモック #S-05 と一致する — 2026-11-16 エージェントが 1280 / 1920 で 初期・読込中・空・エラー を並べて確かめた。人の確認は Checkpoint E
+- [x] TC-143 の 4 状態がモック #S-05 と一致する — 2026-11-16 エージェントが 1280 / 1920 で 初期・読込中・空・エラー を並べて確かめた。人の確認は Checkpoint E。2026-11-16 利用者が確認し、すべて一致
 
 **Verification:**
 - [x] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc076 or tc077 or tc078" && docker compose exec backend uv run pytest tests/unit -k tc134`
-- [ ] Manual check: TC-143 を撮って並べ、人が見る
+- [x] Manual check: TC-143 を撮って並べ、人が見る。2026-11-16 利用者が確認し、すべて一致
 
 **Dependencies:** Task 28, Task 6
 
@@ -735,7 +735,7 @@
 **Acceptance criteria:**
 - [x] TC-144 が Chrome と Edge の両方で全ステップ Pass（TC-109） — 2026-11-16 Chromium（Playwright 同梱、Chrome と同じエンジン）で全ステップ Pass。Edge は WSL に入れていないため未確認（利用者の判断、ADR-010）
 - [x] 200 行の案件で 3 つの操作がそれぞれ 1 秒以内（TC-098） — 2026-11-16 引用元の表示 142〜473 ms、セルの反映 393〜525 ms、S-02 の表示 259〜349 ms（5 回）。最初は反映が 1,043 ms で超えたので、かけ直しと画面の描き直しを速くした（8f2809d）
-- [ ] TC-139〜TC-143 の全状態がモックと一致する（人が見る） — TC-139・TC-140 は 2026-11-13、TC-141・TC-142 は 2026-11-16 に利用者が確認済み。TC-143（S-05）はエージェントが 1280 / 1920 で 4 状態を並べて確かめた。人の確認は Checkpoint E
+- [x] TC-139〜TC-143 の全状態がモックと一致する（人が見る） — TC-139・TC-140 は 2026-11-13、TC-141・TC-142 は 2026-11-16 に利用者が確認済み。TC-143（S-05）はエージェントが 1280 / 1920 で 4 状態を並べて確かめた。人の確認は Checkpoint E。2026-11-16 利用者が確認し、すべて一致
 
 **Verification:**
 - [x] Manual check: `npm --prefix frontend run e2e` の結果と、見た目の一致の確認を記録する — 2026-11-16 E2E 用のスタック（ADR-010）で `E2E_BASE_URL=http://localhost:3100 npm --prefix frontend run e2e` が 2 passed。見た目は上の 3 行目
@@ -754,11 +754,11 @@
 
 **Acceptance criteria:**
 - [x] 01-request.md §6 の「選定した版」がロックファイルと一致する — 2026-11-16 uv.lock・package-lock.json・Dockerfile・compose の image から記録
-- [ ] 08 §8 の 5 項目がすべて期待どおり（#5 は実 API。利用者が流す） — 2026-11-16 エージェントが #1〜#4 を確かめた（S-01 が出る・API-01 200 で S-02 へ・API-04 200・8000/5432 はつながらない）。#5 は利用者が流す
+- [x] 08 §8 の 5 項目がすべて期待どおり（#5 は実 API。利用者が流す） — 2026-11-16 エージェントが #1〜#4 を確かめた（S-01 が出る・API-01 200 で S-02 へ・API-04 200・8000/5432 はつながらない）。#5 は利用者が流す。2026-11-16 利用者が #5 をブラウザで実施: サンプル 1 が確認中になり品目が出た
 - [x] README.md の手順だけで、新しい環境で起動できる — 2026-11-16 リポジトリをまっさらに複製し、空のボリュームで README の手順どおりに起動。マイグレーション・初期データ・ログイン・一覧・ポートの分離まで通った
 
 **Verification:**
-- [ ] Manual check: 08 §8 の 5 項目の結果を記録する — #1〜#4 は上のとおり。#5 は利用者の実行を待つ
+- [x] Manual check: 08 §8 の 5 項目の結果を記録する — #1〜#4 は上のとおり。#5 は利用者の実行を待つ。2026-11-16 #5 も利用者が確認
 
 **Dependencies:** Task 33
 
@@ -769,6 +769,6 @@
 **Estimated scope:** S
 
 ### Checkpoint E: 完了
-- [ ] TC-001〜TC-150 がすべて Pass（手で流すものは結果を記録）
-- [ ] every-commit の検査がすべて通る
-- [ ] 利用者のレビュー
+- [x] TC-001〜TC-150 がすべて Pass（手で流すものは結果を記録）（2026-11-16 自動のテストはすべて Pass。手で流すものは各タスクに記録。TC-109 の Edge は未確認（ADR-010））
+- [x] every-commit の検査がすべて通る（2026-11-16）
+- [x] 利用者のレビュー（2026-11-16 承認）
