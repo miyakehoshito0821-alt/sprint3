@@ -12,7 +12,6 @@ from sqlalchemy.orm import Session
 
 from app.agent.tools.save import MAX_ROWS
 from app.agent.tools.standards import load_standards
-from app.agent.tools.workspace import load_lines
 from app.api.cases import load_case_for_update
 from app.api.deps import AuthUser, CurrentUser, Db
 from app.api.documents import CaseWithRerun, case_with_rerun
@@ -32,7 +31,7 @@ from app.db.models import (
 )
 from app.domain.case_metrics import JST
 from app.domain.field_edit import normalize_value, value_error
-from app.domain.validation import FIELDS, rejudge
+from app.domain.validation import FIELDS, FieldState, LineState, Source, rejudge
 from app.pdf import page_image_png
 
 router = APIRouter(prefix="/api/v1")
@@ -421,13 +420,65 @@ def run_fields(db: Session, run_id: str) -> list[LineField]:
     )
 
 
-def rejudge_run(db: Session, run_id: str) -> set[uuid.UUID]:
-    """その実行の全品目行に規則の検証をかけ直し、判定が変わった T-10 の id を返す（R-10-1）。"""
+def judge_states(db: Session, run_id: str) -> tuple[list[LineState], list[LineField]]:
+    """かけ直しに要るだけの作業領域（値・印・確認済み・候補）。引用元は読まない。
+
+    R-10-1 でかけ直す規則（(a)(b)(c)(e)(f) と長さ）は引用元を見ない。200 行の引用元（約 2,200 件）を
+    読むと API-17 が 1 秒（N-02）に収まらないため、TOOL-09 の load_lines は使わない。
+    """
+    lines = list(
+        db.scalars(select(ItemLine).where(ItemLine.run_id == run_id).order_by(ItemLine.line_no))
+    )
+    fields = run_fields(db, run_id)
+    conflicts: dict[uuid.UUID, list[tuple[str, Source]]] = {}
+    for conflict in db.scalars(  # 2,200 件の IN ではなく、実行で絞って結合する
+        select(FieldConflict)
+        .join(LineField, LineField.id == FieldConflict.line_field_id)
+        .join(ItemLine, ItemLine.id == LineField.item_line_id)
+        .where(ItemLine.run_id == run_id)
+    ):
+        source = Source(str(conflict.document_id), "", conflict.location, conflict.page)
+        conflicts.setdefault(conflict.line_field_id, []).append((conflict.candidate_value, source))
+    by_line: dict[uuid.UUID, dict[str, FieldState]] = {}
+    for f in fields:
+        by_line.setdefault(f.item_line_id, {})[f.field_name] = FieldState(
+            value=f.value,
+            unreadable=f.unreadable,
+            manually_edited=f.is_manually_edited,
+            confirmed=f.confirmed_at is not None,
+            candidates=conflicts.get(f.id, []),
+            judgement=f.judgement,
+            rule=f.rule,
+            reason=f.reason,
+        )
+    states = [
+        LineState(
+            id=str(line.id),
+            line_no=line.line_no,
+            source_document_id=str(line.source_document_id) if line.source_document_id else None,
+            fields={
+                name: by_line.get(line.id, {}).get(name) or FieldState(value=None)
+                for name in FIELDS
+            },
+            is_manually_added=line.is_manually_added,
+        )
+        for line in lines
+    ]
+    return states, fields
+
+
+def rejudge_run(db: Session, run_id: str) -> tuple[set[uuid.UUID], list[LineField]]:
+    """その実行の全品目行に規則の検証をかけ直す（R-10-1）。
+
+    判定が変わった T-10 の id と、読んだ全項目（判定は更新済み）を返す。項目は change_out に渡して、
+    読み直さない（200 行で N-02 の 1 秒に収めるため）。
+    """
     db.flush()
     bind = db.get_bind()
     engine = bind if isinstance(bind, Engine) else bind.engine
-    judged = rejudge(load_lines(db, run_id), load_standards(engine))
-    stored = {(f.item_line_id, f.field_name): f for f in run_fields(db, run_id)}
+    states, fields = judge_states(db, run_id)
+    judged = rejudge(states, load_standards(engine))
+    stored = {(f.item_line_id, f.field_name): f for f in fields}
     changed: set[uuid.UUID] = set()
     for line in judged:
         for name, state in line.fields.items():
@@ -439,11 +490,17 @@ def rejudge_run(db: Session, run_id: str) -> set[uuid.UUID]:
                 field.judgement, field.rule, field.reason = new
                 changed.add(field.id)
     db.flush()
-    return changed
+    return changed, fields
 
 
-def change_out(db: Session, case: Case, field_ids: set[uuid.UUID]) -> FieldChangeOut:
-    fields = run_fields(db, str(case.current_run_id))
+def change_out(
+    db: Session,
+    case: Case,
+    field_ids: set[uuid.UUID],
+    fields: list[LineField] | None = None,
+) -> FieldChangeOut:
+    if fields is None:
+        fields = run_fields(db, str(case.current_run_id))
     order = {name: index for index, name in enumerate(FIELDS)}
     affected = sorted(
         (f for f in fields if f.id in field_ids),
@@ -513,10 +570,11 @@ def edit_field(
             after_value=value,
         )
     )
-    changed = rejudge_run(db, str(case.current_run_id)) | {field.id}
+    changed, fields = rejudge_run(db, str(case.current_run_id))
+    changed.add(field.id)
     bump(case)
     db.flush()
-    return change_out(db, case, changed)
+    return change_out(db, case, changed, fields)
 
 
 @router.post(
@@ -693,10 +751,10 @@ def delete_line(
         if before[ln.id] != no:
             renumbered.append(Renumbered(item_id=ln.id, line_no=no))
     db.flush()
-    changed = rejudge_run(db, run_id)
+    changed, fields = rejudge_run(db, run_id)
     bump(case)
     db.flush()
-    out = change_out(db, case, changed)
+    out = change_out(db, case, changed, fields)
     return LineDeletedOut(
         deleted_item_id=item_id,
         affected_fields=out.affected_fields,

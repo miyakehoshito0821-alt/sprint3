@@ -78,6 +78,10 @@ export function ReviewView({ caseId }: { caseId: string }) {
   const toast = useToast();
   const handleError = useApiErrorHandler();
   const [items, setItems] = useState<Items | null>(null);
+  const itemsRef = useRef<Items | null>(null); // 行の部品が持つ関数から、最新の版を読むため
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [tick, setTick] = useState(0);
   const [onlyOpen, setOnlyOpen] = useState(false);
@@ -165,10 +169,17 @@ export function ReviewView({ caseId }: { caseId: string }) {
             ...current,
             case: { ...current.case, version },
             unresolved_count: counts,
-            lines: current.lines.map((line) => ({
-              ...line,
-              fields: line.fields.map((f) => byKey.get(`${f.item_id}:${f.field_name}`) ?? f),
-            })),
+            lines: current.lines.map(
+              (line) =>
+                line.fields.some((f) => byKey.has(`${f.item_id}:${f.field_name}`))
+                  ? {
+                      ...line,
+                      fields: line.fields.map(
+                        (f) => byKey.get(`${f.item_id}:${f.field_name}`) ?? f,
+                      ),
+                    }
+                  : line, // 変わらない行はそのまま（行の部品を描き直さない）
+            ),
           }
         : current,
     );
@@ -245,8 +256,9 @@ export function ReviewView({ caseId }: { caseId: string }) {
   }
 
   function removeRow(line: ItemLine) {
-    if (!items) return;
-    deleteLine(caseId, line.item_id, items.case.version)
+    const version = itemsRef.current?.case.version;
+    if (version === undefined) return;
+    deleteLine(caseId, line.item_id, version)
       .then((result) => {
         const numbers = new Map(result.renumbered.map((r) => [r.item_id, r.line_no]));
         setItems((current) =>
@@ -255,7 +267,10 @@ export function ReviewView({ caseId }: { caseId: string }) {
                 ...current,
                 lines: current.lines
                   .filter((l) => l.item_id !== result.deleted_item_id)
-                  .map((l) => ({ ...l, line_no: numbers.get(l.item_id) ?? l.line_no })),
+                  .map((l) => {
+                    const no = numbers.get(l.item_id);
+                    return no === undefined ? l : { ...l, line_no: no };
+                  }),
               }
             : current,
         );

@@ -10,7 +10,7 @@ LLM を使わない決まった規則なので、同じ入力からは同じ判�
 import copy
 import re
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -288,11 +288,15 @@ def rejudge(lines: list[LineState], table: StandardsTable) -> list[LineState]:
     行はまとめない。(d) はかけ直さない: 手修正した項目は候補を見ずに判定し、
     手を付けていない食い違いの項目は、値が空欄で候補があるので (d) のまま残る。
     """
-    result = copy.deepcopy(lines)
-    for line in result:
-        for item in line.fields.values():
+    # 書き換えるのは各項目の判定と候補（付け替えるだけ）なので、項目を浅く写せば入力は変わらない。
+    # 200 行を deepcopy すると API-17 が 1 秒（N-02）に収まらないため
+    result = []
+    for line in lines:
+        fields = {name: replace(item) for name, item in line.fields.items()}
+        for item in fields.values():
             if item.manually_edited:
                 item.candidates = []
+        result.append(replace(line, fields=fields))
     return _judge(result, table)
 
 
