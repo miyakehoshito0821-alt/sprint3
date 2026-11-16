@@ -31,6 +31,8 @@
 | T-14 | case_histories | 案件ごとの操作の記録 | 案件 | R-02-8, R-10-2, R-12-6, N-10 | 案件あたり数十 |
 | T-15 | case_versions | 確定した版と、その中身の凍結 | 案件 | F-12, F-13, R-12-4, R-12-7, S-03.E-20, S-04.E-24 | 案件あたり数件 |
 | T-16 | standard_grades | 規格のグレード | システム（初期データ） | R-06-1 (c), TOOL-06, TOOL-09 | 数十 |
+| T-17 | correction_examples | 修正の例（手修正と候補の選択 1 回が 1 行） | 案件 | F-17, R-17-1〜R-17-6, API-17, JOB-01 | 案件あたり 0〜数十 |
+| T-18 | case_customers | 案件の顧客名（伏せる対象） | 案件 | F-18, R-02-6, R-18-1, API-05, API-08, JOB-01 | 案件あたり 0〜5 |
 
 ## 2. ER 図
 
@@ -55,6 +57,8 @@ erDiagram
     T03_cases ||--o{ T15_case_versions : "versions"
     T05_standards ||--o{ T06_standard_dimensions : "dimensions"
     T05_standards ||--o{ T16_standard_grades : "grades"
+    T03_cases ||--o{ T17_correction_examples : "examples"
+    T03_cases ||--o{ T18_case_customers : "customers"
 ```
 
 ### 関係一覧
@@ -87,6 +91,9 @@ erDiagram
 | T-03 | T-15 | 1 : N | T-15.case_id | CASCADE | 案件の削除で消す（R-15-2） |
 | T-05 | T-06 | 1 : N | T-06.standard_id | RESTRICT | 初期データ。規格は消さない |
 | T-05 | T-16 | 1 : N | T-16.standard_id | RESTRICT | 同上 |
+| T-03 | T-17 | 1 : N | T-17.case_id | CASCADE | 案件の削除で例も消す（R-17-6、N-12）。行の削除・再実行では消えない（T-10 とつながない） |
+| T-01 | T-17 | 1 : N | T-17.user_id | RESTRICT | 利用者は消さない |
+| T-03 | T-18 | 1 : N | T-18.case_id | CASCADE | 案件の削除で消す（N-12） |
 
 ## 3. テーブル定義
 
@@ -333,9 +340,9 @@ stateDiagram-v2
 | auto_fixed_from | text | YES | null | | 自己修正の前の値（空欄からの修正は空文字） | R-07-3 |
 | auto_fix_reason | text | YES | null | auto_fixed_from が NOT NULL のとき NOT NULL | 自己修正の理由 | R-07-3 |
 | is_manually_edited | boolean | NO | false | | 手修正・候補の選択をしたか（印「手」S-04.E-13） | R-10-2 |
-| confirmed_comment | text | YES | null | CHECK (length >= 1) | 確認済みのコメント | R-11-1 |
-| confirmed_by | uuid | YES | null | FK → T-01.id。confirmed_comment と同時に NOT NULL / null | 確認済みにした利用者 | R-11-2 |
-| confirmed_at | timestamptz | YES | null | confirmed_comment と同時に NOT NULL / null | 確認済みにした日時 | R-11-2 |
+| confirmed_comment | text | YES | null | CHECK (length 1〜500)。confirmed_at が null なら null | 確認済みのコメント（任意。ADR-012） | R-11-1 |
+| confirmed_by | uuid | YES | null | FK → T-01.id。confirmed_at と同時に NOT NULL / null | 確認済みにした利用者 | R-11-2 |
+| confirmed_at | timestamptz | YES | null | confirmed_by と同時に NOT NULL / null | 確認済みにした日時。確認済みかどうかはこの列で決める | R-11-2 |
 | updated_at | timestamptz | NO | now() | | 更新日時 | 方針 |
 
 | 名前 | カラム | 意味 |
@@ -410,7 +417,7 @@ stateDiagram-v2
 | action_type | text | NO | — | CHECK (in 'edit', 'pick_candidate', 'confirm') | 手修正／候補の選択／確認済み | R-10-2, R-10-6, R-11-2 |
 | before_value | text | YES | null | | 前の値（空欄は null） | R-10-2 |
 | after_value | text | YES | null | | 後の値（confirm は null） | R-10-2 |
-| comment | text | YES | null | action_type = 'confirm' のとき NOT NULL | 確認済みのコメント | R-11-2 |
+| comment | text | YES | null | CHECK (length 1〜500) | confirm は確認済みのコメント（任意。ADR-012）、edit・pick_candidate は修正理由（任意。R-10-2） | R-10-2, R-11-2 |
 | created_at | timestamptz | NO | now() | | 操作日時 | N-10 |
 
 **状態遷移**: 該当なし（追記だけ。更新しない）
@@ -425,8 +432,8 @@ stateDiagram-v2
 | case_id | uuid | NO | — | FK → T-03.id | 案件 | N-10 |
 | user_id | uuid | NO | — | FK → T-01.id | 操作者 | N-10 |
 | action_type | text | NO | — | CHECK (in 'case_created', 'case_updated', 'document_added', 'document_removed', 'line_added', 'line_deleted', 'confirmed', 'unconfirmed', 'run_started', 'run_cancelled') | 操作の種類 | N-10 |
-| before_data | jsonb | YES | null | | 変更前の値（case_updated は名前と受領日、document_removed は書類のメタデータ、line_deleted は行と 11 項目と引用元の中身、unconfirmed は版番号と理由） | R-02-8, R-10-2 |
-| after_data | jsonb | YES | null | | 変更後の値（case_created・case_updated は名前と受領日と回答期限、document_added は書類のメタデータ、line_added は行の No、confirmed は版番号、run_started は run_id） | R-02-8 |
+| before_data | jsonb | YES | null | | 変更前の値（case_updated は名前と受領日と顧客名、document_removed は書類のメタデータ、line_deleted は行と 11 項目と引用元の中身、unconfirmed は版番号と理由） | R-02-8, R-10-2 |
+| after_data | jsonb | YES | null | | 変更後の値（case_created・case_updated は名前と受領日と回答期限と顧客名、document_added は書類のメタデータ、line_added は行の No、confirmed は版番号、run_started は run_id） | R-02-8 |
 | created_at | timestamptz | NO | now() | | 操作日時 | N-10 |
 
 **状態遷移**: 該当なし（追記だけ。更新しない）
@@ -472,6 +479,42 @@ stateDiagram-v2
 
 **状態遷移**: 該当なし
 
+### T-17 correction_examples
+
+**目的**: 修正の例 1 件が 1 行（ADR-011） **由来**: F-17, R-17-1〜R-17-6 **書く操作**: API-17（手修正・候補の選択。T-13 と同じトランザクション） **読む操作**: JOB-01（実行の始めに、すべての案件の例を新しい順に読む。R-17-3）
+
+| カラム | 型 | NULL | 既定値 | 制約 | 説明 | 由来 |
+|-------|-----|------|--------|------|------|------|
+| id | uuid | NO | アプリで生成 | PK | 主キー | 方針 |
+| case_id | uuid | NO | — | FK → T-03.id ON DELETE CASCADE | 例の元の案件（伏せるときに、その案件の T-18 を使う） | R-17-5, R-17-6 |
+| user_id | uuid | NO | — | FK → T-01.id | 直した利用者 | N-10 |
+| field_name | text | NO | — | CHECK (in T-10.field_name の 11 項目) | 項目名 | R-17-2 |
+| before_value | text | YES | null | | 元の値（空欄は null） | R-17-2 |
+| after_value | text | YES | null | | 直した値（空欄は null） | R-17-2 |
+| reason | text | YES | null | CHECK (length 1〜500) | 修正理由（任意） | R-10-2, R-17-2 |
+| standard | text | YES | null | | その行の規格（直したときの T-10 の std の値） | R-17-2 |
+| document_kind | text | YES | null | CHECK (in 'xlsx', 'pdf', 'eml') | 直した項目の最初の引用元の書類の形式（.eml の添付は添付の形式。手で追加した行は null） | R-17-2 |
+| created_at | timestamptz | NO | now() | | 直した日時（新しい順に並べる） | R-17-3 |
+
+**状態遷移**: 該当なし（追記だけ。更新しない。消すのは案件の削除だけ）
+
+### T-18 case_customers
+
+**目的**: 案件の顧客名 1 件が 1 行 **由来**: F-18, R-02-6, R-18-1 **書く操作**: API-05（登録）、API-08（変更。その案件の行を消して書き直す） **読む操作**: API-06（案件の詳細）、JOB-01（伏せ字の対応表）
+
+| カラム | 型 | NULL | 既定値 | 制約 | 説明 | 由来 |
+|-------|-----|------|--------|------|------|------|
+| id | uuid | NO | アプリで生成 | PK | 主キー | 方針 |
+| case_id | uuid | NO | — | FK → T-03.id ON DELETE CASCADE | 案件 | R-02-6 |
+| position | integer | NO | — | CHECK (1〜5) | 順番（`[CLIENT_A]`〜`[CLIENT_E]` の割り当て順） | R-18-1 |
+| name | text | NO | — | CHECK (length 1〜100) | 顧客名 | R-02-6 |
+
+| 名前 | カラム | 意味 |
+|------|--------|------|
+| uq_case_customer_position | (case_id, position) | 1 案件に同じ順番を 2 つ持たない（5 件まで） |
+
+**状態遷移**: 該当なし
+
 ## 4. インデックス
 
 主キーと UNIQUE 制約のインデックスは書かない。
@@ -489,6 +532,7 @@ stateDiagram-v2
 | T-13 | (line_field_id, created_at) | btree | サイドパネルの履歴（S-04.E-22） | 項目ごとに古い順 |
 | T-14 | (case_id, created_at) | btree | 監査（案件ごとの操作の記録） | 案件ごとに古い順 |
 | T-02 | (expires_at) | btree | 期限切れのログインの削除 | 期限で絞る |
+| T-17 | (created_at desc) | btree | JOB-01 の修正の例（新しい順に 30 件。R-17-3） | 新しい順に読む |
 
 案件名の部分一致の検索（R-04-4）は、案件が年 1,000 件程度なのでインデックスを張らない。
 
@@ -513,9 +557,13 @@ stateDiagram-v2
 | T-09〜T-13 | value, text_snippet, candidate_value（社外秘を含みうる） | 採用中の実行のものは案件を削除するまで。失敗・採用されなくなった実行のものは、その時点まで | 実行の破棄（R-08-2, R-08-3）、行の削除、案件の削除で物理削除 | N-12 |
 | T-14 case_histories | before_data, after_data（削除した行の中身を含む） | 案件を削除するまで | 案件の削除で物理削除 | N-10, N-12 |
 | T-15 case_versions | snapshot_data（社外秘を含みうる） | 案件を削除するまで | 案件の削除で物理削除 | N-12 |
+| T-17 correction_examples | before_value, after_value, reason（社外秘を含みうる） | 案件を削除するまで（行の削除・再実行では消さない） | 案件の削除で物理削除（R-17-6） | N-12 |
+| T-18 case_customers | name（顧客名。社外秘） | 案件を削除するまで | 案件の削除で物理削除。変更のときは書き直す（前の値は T-14 に残る） | N-12 |
 
 自動削除はしない（R-15-4）。T-02 の期限切れの削除は、ログインの状態の掃除で、業務データの自動削除ではない。
 
 ## 7. マイグレーション方針
 
 マイグレーションは Alembic で書く（段 6 ラウンド 2）。expand → backfill → contract を守り、どの変更にも戻る道を用意する（`database-and-schema-design` の規則に従う）。初期データ（§5）もマイグレーションで投入する。適用のタイミングと環境の順は L4 インフラ・実行環境が持つ。
+
+ADR-011・ADR-012 の変更は、実装のタスクごとに 1 つずつマイグレーションを足し、それぞれ戻せるようにする: (1) ADR-012（Task 37）: T-10 の確認済みの制約を「confirmed_by と confirmed_at が同時に NOT NULL / null、コメントは確認済みのときだけ持てる」に緩め、T-13 の「confirm のときコメント必須」の制約を外し、comment に 500 文字の上限を足す (2) F-17（Task 35）: T-17 を作る (3) F-18（Task 36）: T-18 を作る。戻すとき（downgrade）は、コメントの無い確認済みの行と、T-13 のコメントの無い confirm の行があると元の制約に戻せないので、その行を見つけたら止めて件数を出す（黙って書き換えない）。

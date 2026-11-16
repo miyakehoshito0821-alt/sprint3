@@ -105,7 +105,7 @@ flowchart LR
 | 項目 | 内容 | 対応する N- |
 |------|------|------------|
 | ログ | frontend と backend は、標準出力に 1 行 1 件の JSON でログを出し、`docker compose logs` で見る。backend は API の 1 回ごとに request_id を振り、そのログのすべてに付ける。JOB-01 のログには run_id を付ける。ログには書類の中身（値・該当テキスト）を書かない（中身はトレースだけに置き、案件の削除で消せるようにする） | N-09, N-12 |
-| トレース | `backend/traces/{run_id}.jsonl`（03-agent.md Part 2、JOB-01）。ツールの呼び出しと戻り値は SDK のフック（PreToolUse・PostToolUse・PostToolUseFailure）で書き、エラーを返した呼び出しの戻り値も残す（ADR-009） | N-09 |
+| トレース | `backend/traces/{run_id}.jsonl`（03-agent.md Part 2、JOB-01）。ツールの呼び出しと戻り値は SDK のフック（PreToolUse・PostToolUse・PostToolUseFailure）で書き、エラーを返した呼び出しの戻り値も残す（ADR-009）。戻り値とサブエージェントへの入力は、伏せ字にしたあとの値（LLM が見たもの）を書く（R-18-7、ADR-011） | N-09 |
 | 操作の記録 | T-13 field_histories、T-14 case_histories（06-data-model.md） | N-10 |
 | メトリクス | 持たない。実行時間・ツール呼び出し数・トークン数は T-07 runs に残る | N-01 |
 | 死活監視 | 持たない（ローカルで、見張る人がいない）。backend が止まったら、次の起動の JOB-02 で実行中のものを回復する | N-14 |

@@ -317,15 +317,16 @@ POST /api/v1/sessions
 |-----------|------|-----|------|------|------|------|
 | name | body | string | Yes | 1〜100 文字、`\ / : * ? " < > \|` を含まない（前後の空白は除く） | 案件名 | S-02.E-12, R-02-1, R-02-2 |
 | received_date | body | string (date) | Yes | 正しい日付 | 受領日 | S-02.E-13, R-02-4 |
+| customer_names | body | string[] | No | 0〜5 件、各 1〜100 文字（前後の空白は除き、空の要素は捨てる）。省略は 0 件 | 顧客名（順番どおり） | S-02.E-24, R-02-6 |
 
 **Process**
 
 1. 認証・Origin を確かめる
-2. 入力を検証する（R-02-1, R-02-2, R-02-4；失敗 → E-VALIDATION）
+2. 入力を検証する（R-02-1, R-02-2, R-02-4, R-02-6；失敗 → E-VALIDATION。R-02-6 の文言は「顧客名は 5 社までです」／「顧客名は 1 社 100 文字までです」、details の field は customer_names）
 3. T-03 に同じ name があるか確かめる（ある → E-DUPLICATE-NAME。R-02-3）
 4. due_date を計算する（R-02-5）
-5. T-03 に書く（status 未実行、version 1、created_by は操作者）
-6. T-14 に case_created を書く（after_data: 名前・受領日・回答期限）
+5. T-03 に書く（status 未実行、version 1、created_by は操作者）。T-18 に顧客名を順番 1 から書く
+6. T-14 に case_created を書く（after_data: 名前・受領日・回答期限・顧客名）
 
 **Output（成功）** — 201
 
@@ -337,7 +338,7 @@ POST /api/v1/sessions
 
 | ステータス | コード | 条件 | 画面での扱い (S-) |
 |-----------|--------|------|------------------|
-| 400 | E-VALIDATION | R-02-1, R-02-2, R-02-4 に反する | S-02.E-17 に details の文言 |
+| 400 | E-VALIDATION | R-02-1, R-02-2, R-02-4, R-02-6 に反する | S-02.E-17（顧客名は S-02.E-25）に details の文言 |
 | 401 | E-UNAUTHORIZED | 認証の失敗 | S-01 |
 | 403 | E-FORBIDDEN | Origin が違う | 共通の扱い |
 | 409 | E-DUPLICATE-NAME | 同じ案件名がある | S-02.E-17「既に存在する案件名です」 |
@@ -372,6 +373,7 @@ POST /api/v1/cases
 3. T-04 の書類を読む。表示する実行（その案件の最新の実行。実行中ならその実行）の T-08 の読込状態を付ける。その実行に T-08 が無い書類は「未読込」（ADR-005）
 4. T-07 のその案件の実行を新しい順に全件読む
 5. T-15 の版を古い順に全件読む（T-01 で確定者・解除者の氏名を付ける）
+6. T-18 の顧客名を順番どおりに読む
 6. 表示する実行の件数（品目・警告・要確認・自動修正・自己修正の巡回数）と失敗の理由を T-07 から読む
 
 **Output（成功）** — 200
@@ -382,6 +384,7 @@ POST /api/v1/cases
 | documents | `[{id, file_name, kind, parent_document_id, size_bytes, page_count, is_scanned, read_status: "未読込" \| "読込中" \| "読込済" \| "スキップ" \| "読込失敗", skip_reason}]` | 書類（S-03.E-08, E-23） | T-04, T-08 |
 | current_run | `{id, status, phase, docs_done, docs_total, line_count, warn_count, check_count, auto_fixed_count, refine_rounds, failure_code, failure_detail, started_at, finished_at}` \| null | 表示する実行 = その案件の最新の実行（S-03.E-13〜E-17）。名前は current_run だが、採用中の実行（T-03.current_run_id）とは限らない | T-07 |
 | runs | `[{id, status, phase, started_at, finished_at, failure_code, failure_detail}]` | 実行の履歴（S-03.E-21） | T-07 |
+| customer_names | string[] | 顧客名（順番どおり。S-03.E-27） | T-18 |
 | versions | `[{version_no, confirmed_at, confirmed_by_name, unconfirmed_at, unconfirmed_by_name, unconfirm_reason}]` | 確定の履歴（S-03.E-20） | T-15, T-01 |
 
 **Output（エラー）**
@@ -408,7 +411,7 @@ POST /api/v1/cases
 2. T-03 を読む（無い → E-NOT-FOUND）
 3. status が実行中なら拒む（E-STATE「実行中の案件は削除できません」。R-15-3）
 4. その案件の T-04 の storage_path のファイルと、T-07 の trace_path のファイルを物理削除する
-5. T-03 の行を物理削除する（T-04〜T-15 は CASCADE。R-15-2）
+5. T-03 の行を物理削除する（T-04〜T-15・T-17・T-18 は CASCADE。R-15-2）
 
 **Output（成功）** — 204（本文なし）
 
@@ -438,17 +441,18 @@ POST /api/v1/cases
 | version | body | integer | Yes | >= 1 | 画面が読んだ案件の版 | 楽観ロック |
 | name | body | string | Yes | API-05 と同じ | 案件名 | S-03.E-02 |
 | received_date | body | string (date) | Yes | 正しい日付 | 受領日 | S-03.E-03 |
+| customer_names | body | string[] | Yes | 0〜5 件、各 1〜100 文字（前後の空白は除き、空の要素は捨てる） | 顧客名（順番どおり） | S-03.E-27, R-02-6 |
 
 **Process**
 
 1. 認証・Origin を確かめる
-2. 入力を検証する（R-02-1, R-02-2, R-02-4；失敗 → E-VALIDATION）
+2. 入力を検証する（R-02-1, R-02-2, R-02-4, R-02-6；失敗 → E-VALIDATION。R-02-6 の文言は API-05 と同じ）
 3. T-03 を読む（無い → E-NOT-FOUND）。version が違う → E-STALE
 4. status が未実行・確認中・失敗でなければ拒む（E-STATE「実行中・確定済みの案件は案件情報を変更できません」。R-02-7）
 5. 自分以外に同じ name があれば拒む（E-DUPLICATE-NAME。R-02-3）
 6. due_date を計算し直す（R-02-5）
-7. T-03 を更新し、version を 1 増やす
-8. T-14 に case_updated を書く（before_data / after_data: 名前・受領日・回答期限。R-02-8）
+7. T-03 を更新し、version を 1 増やす。T-18 のその案件の行を消し、顧客名を順番 1 から書き直す（再実行は要らない。R-02-6）
+8. T-14 に case_updated を書く（before_data / after_data: 名前・受領日・回答期限・顧客名。R-02-8）
 
 **Output（成功）** — 200: `{ case: CaseSummary }`
 
@@ -456,7 +460,7 @@ POST /api/v1/cases
 
 | ステータス | コード | 条件 | 画面での扱い (S-) |
 |-----------|--------|------|------------------|
-| 400 | E-VALIDATION | R-02-1, R-02-2, R-02-4 | S-03.E-24 に details の文言 |
+| 400 | E-VALIDATION | R-02-1, R-02-2, R-02-4, R-02-6 | S-03.E-24（顧客名は S-03.E-28）に details の文言 |
 | 401 | E-UNAUTHORIZED | 認証の失敗 | S-01 |
 | 403 | E-FORBIDDEN | Origin が違う | 共通の扱い |
 | 404 | E-NOT-FOUND | 案件が無い | 共通の扱い |
@@ -793,16 +797,17 @@ POST /api/v1/cases
 | version | body | integer | Yes | >= 1 | 案件の版 | 楽観ロック |
 | value | body | string \| null | value と candidate_id のどちらか 1 つ | 200 文字まで。null は空欄にする。field_name が od・wt なら mm の数字（`^\d{1,5}(\.\d{1,2})?$`）。len は mm の数字、`SRL`、`DRL`、それ以外の文字列のどれか（それ以外は要確認になる。R-05-3） | 新しい値 | S-04.E-30, R-10-4 |
 | candidate_id | body | string (uuid) | 同上 | その項目の T-12 の候補 | 選んだ候補 | S-04.E-20, R-10-6 |
+| reason | body | string \| null | No | 前後の空白を除いて 0〜500 文字（空は null） | 修正理由（任意） | S-04.E-34, R-10-2 |
 
 **Process**
 
 1. 認証・Origin を確かめる
-2. 入力を検証する（value と candidate_id の両方・どちらも無い、長さ、od・wt の形式；失敗 → E-VALIDATION。od・wt の形式の文言は「外径・肉厚は mm の数字で入力してください（小数第 2 位まで）」。R-10-4）
+2. 入力を検証する（value と candidate_id の両方・どちらも無い、長さ、od・wt の形式、reason の長さ；失敗 → E-VALIDATION。od・wt の形式の文言は「外径・肉厚は mm の数字で入力してください（小数第 2 位まで）」。R-10-4）
 3. T-03 を読む（無い → E-NOT-FOUND）。version が違う → E-STALE。status が確認中でなければ拒む（E-STATE「確定済みの版は変更できません。確定を解除してください」。R-10-5, R-12-5）
 4. T-09 が current_run_id のものか確かめる（違う・無い → E-NOT-FOUND）
 5. candidate_id のとき、T-12 を読み（無い → E-NOT-FOUND）、その値を value にし、その候補の書類・位置を T-11 の引用元にする（R-10-6）
 6. T-10 の value を書き、is_manually_edited を true にし、確認済みの 3 カラムを null に戻す（R-11-3）
-7. T-13 に edit（candidate_id のときは pick_candidate）を書く（before_value / after_value、操作者。R-10-2）
+7. T-13 に edit（candidate_id のときは pick_candidate）を書く（before_value / after_value、comment に修正理由、操作者。R-10-2）。T-17 に修正の例を書く（案件・項目名・元の値・直した値・修正理由・その行の規格（T-10 の std）・その項目の最初の引用元の書類の形式（.eml の添付は添付の形式）・操作者。R-17-1, R-17-2）
 8. その実行の全品目行に、規則の検証 R-06-1 の (a)(b)(c)(e)(f) と R-05-3 の長さの判定をかけ直し、判定が変わった T-10 を更新する（(d) はかけ直さない。R-10-1）。(b)(c) は T-05・T-06・T-16 を引く
 9. T-03.version を 1 増やす
 
@@ -850,16 +855,16 @@ PATCH /api/v1/cases/9a1e…/items/41c2…/fields/wt
 |-----------|------|-----|------|------|------|------|
 | case_id, item_id, field_name | path | API-15 と同じ | Yes | API-15 と同じ | 対象の項目 | S-04.E-11 |
 | version | body | integer | Yes | >= 1 | 案件の版 | 楽観ロック |
-| comment | body | string | Yes | 前後の空白を除いて 1〜500 文字 | 確かめた内容 | S-04.E-21, R-11-1 |
+| comment | body | string \| null | No | 前後の空白を除いて 0〜500 文字（空・省略は null） | 確かめた内容（任意。ADR-012） | S-04.E-21, R-11-1 |
 
 **Process**
 
 1. 認証・Origin を確かめる
-2. 入力を検証する（comment が空 → E-VALIDATION「理由のコメントを入力してください」。R-11-1）
+2. 入力を検証する（comment が 501 文字以上 → E-VALIDATION「入力の内容を確かめてください」。空は受け付ける。R-11-1、ADR-012）
 3. T-03 を読む（無い → E-NOT-FOUND）。version が違う → E-STALE。status が確認中でなければ拒む（E-STATE「確定済みの版は変更できません。確定を解除してください」）
 4. T-10 を読む（無い・採用中の実行でない → E-NOT-FOUND）。judgement が ok か、既に確認済みなら拒む（E-STATE「この項目は確認済みにする対象ではありません」）
-5. T-10 に confirmed_comment・confirmed_by・confirmed_at を書く
-6. T-13 に confirm を書く（comment、操作者。R-11-2）
+5. T-10 に confirmed_by・confirmed_at と、コメントがあれば confirmed_comment を書く
+6. T-13 に confirm を書く（comment（無ければ null）、操作者。R-11-2）
 7. T-03.version を 1 増やす
 
 **Output（成功）** — 200: API-17 と同じ形（affected_fields はこの 1 項目）
@@ -868,7 +873,7 @@ PATCH /api/v1/cases/9a1e…/items/41c2…/fields/wt
 
 | ステータス | コード | 条件 | 画面での扱い (S-) |
 |-----------|--------|------|------------------|
-| 400 | E-VALIDATION | コメントが空・長すぎる | S-04.E-21 の直下に details の文言 |
+| 400 | E-VALIDATION | コメントが長すぎる | S-04.E-21 の直下に details の文言 |
 | 401 | E-UNAUTHORIZED | 認証の失敗 | S-01 |
 | 403 | E-FORBIDDEN | Origin が違う | 共通の扱い |
 | 404 | E-NOT-FOUND | 項目が無い | 共通の扱い |
@@ -1100,8 +1105,9 @@ PATCH /api/v1/cases/9a1e…/items/41c2…/fields/wt
 2. トレース `backend/traces/{run_id}.jsonl` を開き、ツールの呼び出しの前後・思考の要約・ツール呼び出しのあいだのテキスト・サブエージェントの開始と終了を 1 行ずつ書く（N-09, R-14-2）
 3. サブエージェントは、オーケストレーターの TOOL-13（抽出）・TOOL-14（自己修正の 1 巡）の中で、ハーネスが独立したクエリとして起動する（組み込みの Agent ツールは使わない。GR-01、ADR-008）。抽出・再読とも同時に 4 つまで（GR-11）、TOOL-14 は 2 回まで（3 回目は REFINE_LIMIT。GR-10）。抽出サブエージェントに書類を割り当てるとき、その書類の T-08 を読込中にする。サブエージェントの中のツール呼び出し・トークン・時間・費用も、下の上限に合算し、同じトレースに書く。TOOL-02 / TOOL-03 / TOOL-04 が FILE_UNREADABLE を返したら、その書類の T-08 を読込失敗にしてから手順 6 で止める（ADR-005）。ツールの呼び出しのたびに T-07.tool_calls を、LLM の応答のたびに T-07.tokens_total を足す。上限（300 回、200 万、10 分、$20）に達したら止める（GR-06〜GR-09）。中止の要求（API-13）があれば止める
 4. TOOL-11 の呼び出しで T-07 の phase と件数を書く（API-12 がこれを読む）
+4b. 実行の始めに、T-18 から伏せ字の対応表を作り、T-17 からすべての案件の修正の例を新しい順に 30 件まで読む（03-agent.md Part 2「伏せ字と修正の例」、R-17-3）。ツールの戻り値・サブエージェントへの入力・トレースは伏せ字にし、TOOL-10 は保存の前に元の値に戻す（R-18-3, R-18-4, R-18-7）。伏せる処理がエラーになったら手順 6 で MASKING_FAILED として止める（R-18-6）。PreToolUse で、引数に伏せる前の顧客名・通貨の記号つきの数値があれば、その呼び出しを拒む（GR-13）
 5. TOOL-12 が ok を返したら、1 つのトランザクションで: T-07 を成功か品目なしにし、finished_at・件数を書く → T-03.current_run_id を付け替え、status を確認中、needs_rerun を false、version を 1 増やす → 前の current_run_id の T-09〜T-12 の行を消す（T-07・T-08 は残す。R-08-3、ADR-005）
-6. 止まったとき（FILE_UNREADABLE、ROW_LIMIT、LLM_API_ERROR、TIMEOUT、TOOL_CALL_LIMIT、TOKEN_LIMIT、BUDGET_LIMIT、CANCELLED）は、1 つのトランザクションで: T-07 を失敗にし、failure_code・failure_detail・finished_at を書く → その実行の T-09〜T-12 の行を消す（T-08 は残す。R-08-2、ADR-005）→ T-03.status を失敗にし、version を 1 増やす（current_run_id は変えない）。トレースは残す（R-14-4）
+6. 止まったとき（FILE_UNREADABLE、ROW_LIMIT、LLM_API_ERROR、TIMEOUT、TOOL_CALL_LIMIT、TOKEN_LIMIT、BUDGET_LIMIT、CANCELLED、MASKING_FAILED）は、1 つのトランザクションで: T-07 を失敗にし、failure_code・failure_detail・finished_at を書く → その実行の T-09〜T-12 の行を消す（T-08 は残す。R-08-2、ADR-005）→ T-03.status を失敗にし、version を 1 増やす（current_run_id は変えない）。トレースは残す（R-14-4）
 
 **JOB-01 の決まり（実装で明示した）**
 

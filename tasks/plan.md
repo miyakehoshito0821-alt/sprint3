@@ -90,6 +90,17 @@
 - [x] 01-request.md §6 の選定した版が埋まっている（2026-11-16）
 - [x] `/bootcamp-review` の準備ができている（2026-11-16）
 
+### Phase 8: 提出に向けた追加（設計凍結のあとの手戻り、ADR-011・ADR-012）
+- [ ] Task 37: 確認済みのコメントを任意にする（ADR-012）
+- [ ] Task 35: 修正の蓄積と再利用（F-17、ADR-011）
+- [ ] Task 36: 機密情報の伏せ字（F-18、ADR-011）
+
+### Checkpoint F: 追加の完了
+- [ ] TC-058、TC-151〜TC-163 が Pass（評価・実API の TC-154・TC-160 は利用者が流して記録する）
+- [ ] 既存の TC-001〜TC-150 が引き続き Pass し、every-commit の検査がすべて通る
+- [ ] TC-140〜TC-142 の変わった状態の見た目の一致を人が確認した
+- [ ] 利用者のレビュー
+
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |

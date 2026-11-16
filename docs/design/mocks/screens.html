@@ -264,6 +264,10 @@
           <label class="label mt-4 block" for="d-recv">受領日</label>
           <input class="input mt-1.5" type="date" id="d-recv" data-id="S-03.E-03" data-f="F-02" oninput="previewDeadline('d-recv','d-deadline')" />
           <div class="mt-4 text-sm"><span class="text-muted-foreground">回答期限</span> <span class="num ml-2 font-medium" id="d-deadline" data-id="S-03.E-04" data-f="F-02"></span><span class="ml-1 text-xs text-muted-foreground">（受領日の翌日から土日を除いて 3 日目）</span></div>
+          <label class="label mt-4 block" for="d-cust">顧客名（任意）</label>
+          <textarea class="textarea mt-1.5" rows="2" id="d-cust" placeholder="1 行に 1 社（5 社まで）。例: EPC-A 株式会社" data-id="S-03.E-27" data-f="F-18"></textarea>
+          <div class="mt-1 text-xs text-muted-foreground">AI に渡す前に伏せ字にします</div>
+          <div class="field-error hidden" id="d-cust-error" data-id="S-03.E-28" data-f="F-18"></div>
           <div class="mt-4 flex items-center gap-2">
             <button class="btn-outline btn-sm" id="d-save" data-id="S-03.E-06" data-f="F-02" onclick="saveInfo()">変更を保存</button>
             <span class="text-xs text-muted-foreground" id="d-info-lock"></span>
@@ -556,6 +560,10 @@ function openCreate() {
       <label class="label mt-4 block" for="c-recv">受領日</label>
       <input class="input mt-1.5" type="date" id="c-recv" value="2026-11-12" data-id="S-02.E-13" data-f="F-02" oninput="previewDeadline('c-recv','c-dl')" />
       <div class="mt-2 text-sm" data-id="S-02.E-14"><span class="text-muted-foreground">回答期限</span> <span class="num ml-2 font-medium" id="c-dl">${deadlineOf('2026-11-12')}</span></div>
+      <label class="label mt-4 block" for="c-cust">顧客名（任意）</label>
+      <textarea class="textarea mt-1.5" rows="2" id="c-cust" placeholder="1 行に 1 社（5 社まで）。例: EPC-A 株式会社" data-id="S-02.E-24" data-f="F-18"></textarea>
+      <div class="mt-1 text-xs text-muted-foreground">AI に渡す前に伏せ字にします</div>
+      <div class="field-error hidden" id="c-cust-err" data-id="S-02.E-25" data-f="F-18"></div>
       <div class="dropzone mt-4" data-id="S-02.E-15" data-f="F-03">書類一式をここにドロップ（任意）<div class="mt-1 text-xs">.xlsx / .pdf / .eml</div></div>
       <div class="mt-2 hidden text-xs text-muted-foreground" id="c-files" data-id="S-02.E-23" data-f="F-03"></div>
       <div class="mt-6 flex justify-end gap-2">
@@ -564,12 +572,16 @@ function openCreate() {
       </div>
     </div>`);
 }
+function parseCustomers(text) { return text.split('\n').map(t => t.trim()).filter(Boolean); }
+function validateCustomers(list) { return list.length > 5 ? '顧客名は 5 社までです' : list.some(t => t.length > 100) ? '顧客名は 1 社 100 文字までです' : ''; }
 function createCase() {
   const name = document.getElementById('c-name').value.trim(), recv = document.getElementById('c-recv').value;
   let e = validateName(name); if (!e && !recv) e = '受領日を入力してください';
   const el = document.getElementById('c-err'); if (e) { el.textContent = e; el.classList.remove('hidden'); return; }
+  const customers = parseCustomers(document.getElementById('c-cust').value), ce = validateCustomers(customers);
+  const cel = document.getElementById('c-cust-err'); if (ce) { cel.textContent = ce; cel.classList.remove('hidden'); return; }
   const id = Math.max(...state.cases.map(c => c.id), 0) + 1;
-  state.cases.push({ id, name, recv, status:'未実行', created:'2026-11-12T10:00', firstConfirm:null, docs:[], rows:[], versions:[], runs:[], needRerun:false });
+  state.cases.push({ id, name, recv, customers, status:'未実行', created:'2026-11-12T10:00', firstConfirm:null, docs:[], rows:[], versions:[], runs:[], needRerun:false });
   closeDialog(); state.caseId = id; go('S-03');
 }
 function openDelete(id) {
@@ -595,7 +607,9 @@ function renderDetail() {
   document.getElementById('d-status').innerHTML = statusBadge(c.status, c);
   const editable = ['未実行','確認中','失敗'].includes(c.status);
   const nm = document.getElementById('d-name'), rv = document.getElementById('d-recv');
-  nm.value = c.name; rv.value = c.recv; nm.disabled = rv.disabled = !editable;
+  const cu = document.getElementById('d-cust');
+  nm.value = c.name; rv.value = c.recv; cu.value = (c.customers || []).join('\n'); nm.disabled = rv.disabled = cu.disabled = !editable;
+  document.getElementById('d-cust-error').classList.add('hidden');
   document.getElementById('d-save').disabled = !editable;
   document.getElementById('d-info-lock').textContent = editable ? '' : (c.status === '実行中' ? '実行中は変更できません' : '確定済みの案件は、確定を解除すると変更できます');
   document.getElementById('d-name-error').classList.add('hidden');
@@ -683,7 +697,9 @@ function saveInfo() {
   const c = cur(), name = document.getElementById('d-name').value.trim(), recv = document.getElementById('d-recv').value;
   const e = validateName(name, c.id) || (!recv ? '受領日を入力してください' : '');
   const el = document.getElementById('d-name-error'); if (e) { el.textContent = e; el.classList.remove('hidden'); return; }
-  c.name = name; c.recv = recv; renderDetail(); toast('案件情報を保存しました');
+  const customers = parseCustomers(document.getElementById('d-cust').value), ce = validateCustomers(customers);
+  const cel = document.getElementById('d-cust-error'); if (ce) { cel.textContent = ce; cel.classList.remove('hidden'); return; }
+  c.name = name; c.recv = recv; c.customers = customers; renderDetail(); toast('案件情報を保存しました');
 }
 
 /* ===================== S-04 ===================== */
@@ -769,12 +785,12 @@ function renderSide() {
     ${!ro ? `<div class="px-5 py-4 border-b border-border">
         <div class="mb-2 text-xs font-medium text-muted-foreground">値を直す</div>
         <div class="flex gap-2" data-id="S-04.E-30" data-f="F-10"><input class="input" id="side-val" value="${x.v}" ${['od','wt'].includes(k) || k === 'len' ? 'placeholder="mm で入力"' : ''} /><button class="btn-outline" onclick="applyVal()">反映</button></div>
+        <input class="input mt-2" id="side-reason" placeholder="修正理由（任意）例: 図面で WT 6.02 を確認" data-id="S-04.E-34" data-f="F-17" />
         <div class="field-error hidden" id="side-err"></div>
       </div>` : ''}
     ${!ro && (x.j === 'warn' || x.j === 'check') ? `<div class="px-5 py-4 border-b border-border" data-id="S-04.E-21" data-f="F-11">
         <div class="mb-2 text-xs font-medium text-muted-foreground">値を変えずに確認済みにする</div>
-        <textarea class="textarea" rows="2" id="side-comment" placeholder="確かめた内容（例: 技術部門 田中氏に確認済み、特寸対応可）"></textarea>
-        <div class="field-error hidden" id="side-cerr">理由のコメントを入力してください</div>
+        <textarea class="textarea" rows="2" id="side-comment" placeholder="（任意）確かめた内容（例: 技術部門 田中氏に確認済み、特寸対応可）"></textarea>
         <button class="btn-outline btn-sm mt-2" onclick="markDone()">確認済みにする</button></div>` : ''}
     ${x.comment ? `<div class="px-5 py-4 border-b border-border" data-id="S-04.E-31" data-f="F-11"><div class="mb-1 text-xs font-medium text-muted-foreground">確認済みのコメント</div><div>${x.comment}</div></div>` : ''}
     <div class="px-5 py-4" data-id="S-04.E-22" data-f="F-10"><div class="mb-1 text-xs font-medium text-muted-foreground">この項目の履歴</div>
@@ -790,7 +806,8 @@ function applyVal() {
   const f = findCell(); const v = document.getElementById('side-val').value.trim();
   if (['od','wt'].includes(f.k) && v !== '' && !/^\d{1,5}(\.\d{1,2})?$/.test(v)) { const e = document.getElementById('side-err'); e.textContent = '外径・肉厚は mm の数字で入力してください（小数第 2 位まで）'; e.classList.remove('hidden'); return; }
   const before = f.x.v; f.x.v = v; f.x.manual = true; f.x.cand = f.x.k === 'qty' ? f.x.cand : f.x.cand;
-  f.x.hist.push({ at: '2026-11-12 10:20', by: state.user, what: `手修正 ${before || '（空欄）'} → ${v || '（空欄）'}` });
+  const reason = (document.getElementById('side-reason')?.value || '').trim();
+  f.x.hist.push({ at: '2026-11-12 10:20', by: state.user, what: `手修正 ${before || '（空欄）'} → ${v || '（空欄）'}${reason ? `（理由: ${reason}）` : ''}` });
   revalidate(f.r); renderReview(); toast('値を反映し、検証をかけ直しました');
 }
 function revalidate(r) {
@@ -805,9 +822,8 @@ function revalidate(r) {
 }
 function pickCand(i) { const f = findCell(); const cd = f.x.cand[i]; document.getElementById('side-val').value = cd.v; applyVal(); }
 function markDone() {
-  const t = document.getElementById('side-comment').value.trim();
-  if (!t) { document.getElementById('side-cerr').classList.remove('hidden'); return; }
-  const f = findCell(); f.x.j = 'done'; f.x.comment = t; f.x.hist.push({ at: '2026-11-12 10:22', by: state.user, what: `確認済み: ${t}` });
+  const t = document.getElementById('side-comment').value.trim(); // コメントは任意（ADR-012）
+  const f = findCell(); f.x.j = 'done'; f.x.comment = t; f.x.hist.push({ at: '2026-11-12 10:22', by: state.user, what: t ? `確認済み: ${t}` : '確認済み（コメントなし）' });
   renderReview(); toast('確認済みにしました');
 }
 function editCell(r, k) { selectCell(r, k); setTimeout(() => document.getElementById('side-val')?.focus(), 0); }
@@ -862,12 +878,13 @@ const FEATURES = [
   ['F-04','案件一覧','S-02'],['F-05','抽出と構造化','S-03 実行の結果 / S-04 表'],['F-06','仕様の検証','S-04 セルの色・判定の理由'],['F-07','自己修正','S-04「自動」の印・サイドパネル'],
   ['F-08','実行の管理','S-03 エージェントの実行'],['F-09','引用元の表示','S-04 サイドパネル'],['F-10','品目の手修正','S-04 表・サイドパネル・行の追加/削除'],['F-11','確認済みにする','S-04 サイドパネル'],
   ['F-12','確定と確定解除','S-04 上部 / S-03 確定の履歴'],['F-13','確定版 Excel の出力','S-04（確定済み）'],['F-14','実行の記録','S-03 実行の履歴'],['F-15','案件の削除','S-02 行の削除 / S-03'],['F-16','月次集計','S-05'],
+  ['F-17','修正の蓄積と再利用','S-04 値を直す（修正理由）・項目の履歴'],['F-18','機密情報の伏せ字','S-02 新規案件 / S-03 案件情報（顧客名）・失敗の理由'],
 ];
 const STATES = {
   'S-01': [['初期', () => { hideLoginMsgs(); document.querySelector('[data-id="S-01.E-03"]').disabled = false; }], ['読込中（認証待ち）', () => { hideLoginMsgs(); document.querySelector('[data-id="S-01.E-03"]').disabled = true; }], ['エラー（認証失敗）', () => { hideLoginMsgs(); document.getElementById('login-error').classList.remove('hidden'); }], ['セッション切れ', () => { hideLoginMsgs(); document.getElementById('login-expired').classList.remove('hidden'); }]],
   'S-02': [['初期（一覧）', () => renderList()], ['読込中', () => renderList('loading')], ['空（案件なし）', () => renderList('empty')], ['検索結果なし', () => { document.getElementById('f-search').value = 'ZZZ'; renderList(); }], ['エラー（一覧の取得失敗）', () => renderList('error')], ['削除が拒まれた', () => toast('実行中の案件は削除できません')]],
   'S-03': [['未実行', () => setCase(4)], ['実行中', () => { setCase(2); }], ['確認中（完了）', () => setCase(1)], ['確認中（品目なし）', () => { const c = state.cases.find(x => x.id === 4); c.status = '確認中'; c.rows = []; c.runs = [{ id:'run_20261112_100512_f1aa', phase:'完了', start:'2026-11-12 10:05', end:'2026-11-12 10:06', result:'成功（品目なし）' }]; setCase(4); }],
-             ['失敗（ファイルが開けない）', () => setCase(5)], ['失敗（LLM API のエラー）', () => { const c = state.cases.find(x => x.id === 5); c.fail = 'エージェントの処理でエラーが起きました（LLM API の応答エラー）。時間をおいて再実行してください'; setCase(5); }], ['失敗（上限到達）', () => { const c = state.cases.find(x => x.id === 5); c.fail = '上限到達（ツール呼び出し 300 回）'; setCase(5); }], ['読込中', () => { document.getElementById('d-loading').classList.remove('hidden'); }], ['同時実行の上限', () => toast('同時に実行できるのは 3 案件までです。ほかの案件の実行が終わってから始めてください')], ['失敗（サーバーの再起動で中断）', () => { const c = state.cases.find(x => x.id === 5); c.fail = 'サーバーの再起動で中断しました。もう一度実行してください'; setCase(5); }], ['他の人が先に変更した', () => toast('他の人が先に変更しました。画面を読み込み直してください')], ['書類が変更された', () => { const c = state.cases.find(x => x.id === 1); c.needRerun = true; setCase(1); }], ['確定済み', () => setCase(3)]],
+             ['失敗（ファイルが開けない）', () => setCase(5)], ['失敗（LLM API のエラー）', () => { const c = state.cases.find(x => x.id === 5); c.fail = 'エージェントの処理でエラーが起きました（LLM API の応答エラー）。時間をおいて再実行してください'; setCase(5); }], ['失敗（上限到達）', () => { const c = state.cases.find(x => x.id === 5); c.fail = '上限到達（ツール呼び出し 300 回）'; setCase(5); }], ['読込中', () => { document.getElementById('d-loading').classList.remove('hidden'); }], ['同時実行の上限', () => toast('同時に実行できるのは 3 案件までです。ほかの案件の実行が終わってから始めてください')], ['失敗（サーバーの再起動で中断）', () => { const c = state.cases.find(x => x.id === 5); c.fail = 'サーバーの再起動で中断しました。もう一度実行してください'; setCase(5); }], ['失敗（機密情報を伏せられなかった）', () => { const c = state.cases.find(x => x.id === 5); c.fail = '機密情報を伏せられなかったため、実行を止めました。もう一度実行してください'; setCase(5); }], ['他の人が先に変更した', () => toast('他の人が先に変更しました。画面を読み込み直してください')], ['書類が変更された', () => { const c = state.cases.find(x => x.id === 1); c.needRerun = true; setCase(1); }], ['確定済み', () => setCase(3)]],
   'S-04': [['確認中（未解消あり）', () => { state.sel = null; setCase(1, 'S-04'); }], ['確認中（未解消 0）', () => { const c = state.cases.find(x => x.id === 1); c.needRerun = false; c.rows.forEach(r => Object.values(r.cells).forEach(x => { if (x.j !== 'ok') { x.j = 'done'; x.comment = 'モック: 一括で確認済み'; } })); setCase(1, 'S-04'); }],
              ['品目なし', () => { const c = state.cases.find(x => x.id === 4); c.status = '確認中'; c.rows = []; setCase(4, 'S-04'); }], ['確定済み（読み取り専用）', () => setCase(3, 'S-04')], ['読込中', () => { document.getElementById('r-tablewrap').querySelector('table').classList.add('hidden'); document.getElementById('r-loading').classList.remove('hidden'); }], ['エラー（保存の失敗）', () => toast('保存できませんでした。もう一度お試しください')], ['確定済みの編集が拒まれた', () => toast('確定済みの版は変更できません。確定を解除してください')], ['他の人が先に変更した', () => toast('他の人が先に変更しました。画面を読み込み直してください')]],
   'S-05': [['初期', () => renderMonthly()], ['読込中', () => renderMonthly('loading')], ['空', () => renderMonthly('empty')], ['エラー', () => renderMonthly('error')]],

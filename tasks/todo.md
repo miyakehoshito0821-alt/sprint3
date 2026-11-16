@@ -772,3 +772,82 @@
 - [x] TC-001〜TC-150 がすべて Pass（手で流すものは結果を記録）（2026-11-16 自動のテストはすべて Pass。手で流すものは各タスクに記録。TC-109 の Edge は未確認（ADR-010））
 - [x] every-commit の検査がすべて通る（2026-11-16）
 - [x] 利用者のレビュー（2026-11-16 承認）
+
+---
+
+## Phase 8: 提出に向けた追加（設計凍結のあとの手戻り、ADR-011・ADR-012）
+
+実装の順は Task 37 → Task 35 → Task 36（Task 35 が API-18 と同じ場所に触れるので、先に制約を緩める）。
+
+### Task 37: 確認済みのコメントを任意にする（ADR-012）
+
+**Description:** 確認済みのコメントを任意にする。T-10・T-13 の制約を緩めるマイグレーション（戻すときは、コメントの無い確認済みの行があれば止めて件数を出す）、API-18 で空を受け付ける、S-04 の E-21（プレースホルダーに「（任意）」、入力エラーを出さない）・E-22（「確認済み（コメントなし）」）・E-31（コメントが無ければ出さない）。
+
+**Acceptance criteria:**
+- [ ] コメントが空でも確認済みにでき、操作者・日時が履歴に残る。501 文字は E-VALIDATION（TC-058）
+- [ ] マイグレーションを当てて戻せる。コメントの無い確認済みの行があるときは、戻す前に止まって件数を出す
+- [ ] S-04 の確認済みの欄と履歴の見た目が、直したモック #S-04 と一致する
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc058 or tc137" && npm --prefix frontend run test`
+- [ ] Manual check: `docker compose exec backend uv run alembic downgrade -1` と upgrade を流す
+
+**Dependencies:** なし（Checkpoint E のあと）
+
+**Design references:** R-11-1, R-11-2, AC-11-1、S-04.E-21, E-22, E-31、API-18、T-10, T-13、06 §7、TC-058、ADR-012
+
+**Files likely touched:** `backend/alembic/versions/0002_optional_confirmation_comment.py`, `backend/app/db/models.py`, `backend/app/api/items.py`, `backend/tests/integration/test_field_edit.py`, `frontend/src/components/review/field-editor.tsx`, `frontend/src/components/review/side-panel.tsx`, `frontend/tests/review.test.tsx`
+
+**Estimated scope:** S
+
+### Task 35: 修正の蓄積と再利用（F-17、ADR-011）
+
+**Description:** 手修正と候補の選択を、修正理由つきで T-17 に蓄積し、JOB-01 がすべての案件から新しい順に 30 件（同じ組は 1 件）を読み、抽出・再読サブエージェントへの入力に渡す（オーケストレーターには渡さない）。API-17 に任意の修正理由（T-13 の comment にも書く）、S-04 に修正理由の欄 E-34 と、履歴 E-22 の理由の表示。例の伏せ字は Task 36 で足す（このタスクでは渡す形と件数を作る）。
+
+**Acceptance criteria:**
+- [ ] 修正理由つきの手修正・候補の選択が T-17 に残り、確認済みは残らない（TC-151）。理由が空でも直せ、履歴に理由が出る（TC-162）
+- [ ] 別の案件の実行で、抽出・再読サブエージェントの入力に新しい順に 30 件までの例が入り、オーケストレーターには入らない（TC-152。伏せ字の確認は Task 36）
+- [ ] 例を持つ案件を削除すると、以後の入力に入らない（TC-153、TC-137 の T-17）
+- [ ] S-04 の修正理由の欄と履歴が、直したモック #S-04 と一致する
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc151 or tc162 or tc137" && docker compose exec backend uv run pytest tests/eval -m stub -k "tc152 or tc153" && npm --prefix frontend run test`
+- [ ] Manual check: 評価・実API で例の有り無しを並べる（TC-154。Task 36 のあとにまとめて利用者が流す）
+
+**Dependencies:** Task 37
+
+**Design references:** F-17、R-10-2, R-17-1〜R-17-7、AC-10-6, AC-17-1〜AC-17-4、S-04.E-22, E-34、API-17、JOB-01、T-13, T-17、03-agent.md Part 2「伏せ字と修正の例」、EVAL-13、TC-151〜TC-154, TC-162
+
+**Files likely touched:** `backend/alembic/versions/0003_correction_examples.py`, `backend/app/db/models.py`, `backend/app/api/items.py`, `backend/app/agent/harness.py`, `backend/app/agent/examples.py`, `backend/app/agent/prompts.py`, `backend/tests/integration/test_field_edit.py`, `backend/tests/eval/test_eval_stub.py`, `frontend/src/components/review/field-editor.tsx`, `frontend/src/components/review/side-panel.tsx`, `frontend/src/lib/api/items.ts`
+
+**Estimated scope:** M
+
+### Task 36: 機密情報の伏せ字（F-18、ADR-011）
+
+**Description:** 案件の顧客名（T-18。API-05・06・08、S-02.E-24・E-25、S-03.E-27・E-28）、伏せ字の対応表（顧客名 `[CLIENT_A]`〜、価格 `[PRICE_n]`、例は `[CLIENT_EXAMPLE]`・`[PRICE_EXAMPLE]`）、PostToolUse の `updatedToolOutput` で戻り値を伏せる（`on_failure="block"`）、ハーネスがサブエージェントへの入力を伏せる、トレースのフックも伏せてから書く、TOOL-10 が保存の前に戻す、PreToolUse で引数の伏せる前の値を拒む（GR-13）、失敗は MASKING_FAILED（S-03.E-16 の文言）。
+
+**Acceptance criteria:**
+- [ ] 伏せ字の規則（照らし合わせ・番号・戻す）が単体で通る（TC-163）
+- [ ] 顧客名・価格が、トレースの戻り値とサブエージェントへの入力（例を含む）に 0 件で、保存した値は元の値（TC-155〜TC-157）
+- [ ] 引数の伏せる前の値は拒まれて実行は続き、伏せる処理の失敗は MASKING_FAILED で止まる（TC-158、TC-159）
+- [ ] 顧客名を 0〜5 件入れて登録・変更でき、規則に反すると各文言が出る（TC-161）
+- [ ] S-02 の新規案件ダイアログ、S-03 の案件情報・失敗の理由が、直したモックと一致する
+
+**Verification:**
+- [ ] Tests pass: `docker compose exec backend uv run pytest tests/unit -k tc163 && docker compose exec backend uv run pytest tests/integration -k "tc161 or tc137" && docker compose exec backend uv run pytest tests/eval -m stub -k "tc155 or tc156 or tc157 or tc158 or tc159" && npm --prefix frontend run test`
+- [ ] Manual check（利用者が流す。費用は 2 回分）: 評価・実API を、顧客名を登録した回と、修正の例 10 件を入れた回で流す（TC-154、TC-160、N-15）
+
+**Dependencies:** Task 35
+
+**Design references:** F-18、R-02-6, R-02-7, R-08-1, R-18-1〜R-18-8、AC-02-6, AC-08-8, AC-18-1〜AC-18-6、N-09, N-15、S-02.E-24, E-25、S-03.E-16, E-27, E-28、API-05, API-06, API-08、JOB-01、T-18、03-agent.md Part 2「伏せ字と修正の例」・GR-12・GR-13、EVAL-14〜EVAL-16、TC-155〜TC-161, TC-163
+
+**Files likely touched:** `backend/alembic/versions/0004_case_customers.py`, `backend/app/db/models.py`, `backend/app/api/cases.py`, `backend/app/api/case_detail.py`, `backend/app/agent/masking.py`, `backend/app/agent/client.py`, `backend/app/agent/harness.py`, `backend/app/agent/tools/save.py`, `backend/tests/unit/test_masking.py`, `backend/tests/integration/test_cases_write.py`, `backend/tests/eval/test_eval_stub.py`, `frontend/src/components/cases/new-case-dialog.tsx`, `frontend/src/components/case-detail/case-info.tsx`, `frontend/src/lib/messages.ts`
+
+**Estimated scope:** M
+
+### Checkpoint F: 追加の完了
+- [ ] TC-058、TC-151〜TC-163 が Pass（TC-154・TC-160 は利用者が流して記録する）
+- [ ] 既存の TC-001〜TC-150 が引き続き Pass し、every-commit の検査がすべて通る
+- [ ] TC-140〜TC-142 の変わった状態の見た目の一致を人が確認した
+- [ ] 利用者のレビュー
+
