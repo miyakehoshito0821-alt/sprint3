@@ -11,7 +11,7 @@ import pytest
 from sqlalchemy import Connection, Engine, create_engine, text
 from sqlalchemy.engine import make_url
 
-from app.db.migrate import downgrade_one, upgrade_to_head
+from app.db.migrate import downgrade_to, upgrade_to_head
 from tests.integration.test_db_constraints import (
     insert,
     new_case,
@@ -91,7 +91,7 @@ def test_downgrade_stops_when_a_confirmation_has_no_comment(scratch_url: str) ->
         field_in_new_case(connection, **confirmed(connection))
 
     with pytest.raises(RuntimeError, match="コメントの無い確認済みの項目が 1 件"):
-        downgrade_one(scratch_url)
+        downgrade_to(scratch_url, "0003")
 
     with scratch.begin() as connection:  # 黙って書き換えていない
         assert (
@@ -104,6 +104,6 @@ def test_downgrade_stops_when_a_confirmation_has_no_comment(scratch_url: str) ->
             == 1
         )
         connection.execute(text("UPDATE line_fields SET confirmed_comment = '確認'"))
-    downgrade_one(scratch_url)  # コメントを入れれば戻せる
+    downgrade_to(scratch_url, "0003")  # コメントを入れれば戻せる
     upgrade_to_head(scratch_url)
     scratch.dispose()

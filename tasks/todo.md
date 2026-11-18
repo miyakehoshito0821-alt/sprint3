@@ -805,20 +805,20 @@
 **Description:** 手修正と候補の選択を、修正理由つきで T-17 に蓄積し、JOB-01 がすべての案件から新しい順に 30 件（同じ組は 1 件）を読み、抽出・再読サブエージェントへの入力に渡す（オーケストレーターには渡さない）。API-17 に任意の修正理由（T-13 の comment にも書く）、S-04 に修正理由の欄 E-34 と、履歴 E-22 の理由の表示。例の伏せ字は Task 36 で足す（このタスクでは渡す形と件数を作る）。
 
 **Acceptance criteria:**
-- [ ] 修正理由つきの手修正・候補の選択が T-17 に残り、確認済みは残らない（TC-151）。理由が空でも直せ、履歴に理由が出る（TC-162）
-- [ ] 別の案件の実行で、抽出・再読サブエージェントの入力に新しい順に 30 件までの例が入り、オーケストレーターには入らない（TC-152。伏せ字の確認は Task 36）
-- [ ] 例を持つ案件を削除すると、以後の入力に入らない（TC-153、TC-137 の T-17）
-- [ ] S-04 の修正理由の欄と履歴が、直したモック #S-04 と一致する
+- [x] 修正理由つきの手修正・候補の選択が T-17 に残り、確認済みは残らない（TC-151）。理由が空でも直せ、履歴に理由が出る（TC-162）
+- [x] 別の案件の実行で、抽出・再読サブエージェントの入力に新しい順に 30 件までの例が入り、オーケストレーターには入らない（TC-152。伏せ字の確認は Task 36）
+- [x] 例を持つ案件を削除すると、以後の入力に入らない（TC-153、TC-137 の T-17）
+- [x] S-04 の修正理由の欄と履歴が、直したモック #S-04 と一致する — 2026-11-18 エージェントが 1280 / 1920 で、反映前の欄と、理由つきで直したあとの履歴を並べて確かめた
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc151 or tc162 or tc137" && docker compose exec backend uv run pytest tests/eval -m stub -k "tc152 or tc153" && npm --prefix frontend run test`
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc151 or tc162 or tc137" && docker compose exec backend uv run pytest tests/eval -m stub -k "tc152 or tc153" && npm --prefix frontend run test`
 - [ ] Manual check: 評価・実API で例の有り無しを並べる（TC-154。Task 36 のあとにまとめて利用者が流す）
 
 **Dependencies:** Task 37
 
 **Design references:** F-17、R-10-2, R-17-1〜R-17-7、AC-10-6, AC-17-1〜AC-17-4、S-04.E-22, E-34、API-17、JOB-01、T-13, T-17、03-agent.md Part 2「伏せ字と修正の例」、EVAL-13、TC-151〜TC-154, TC-162
 
-**Files likely touched:** `backend/alembic/versions/0003_correction_examples.py`, `backend/app/db/models.py`, `backend/app/api/items.py`, `backend/app/agent/harness.py`, `backend/app/agent/examples.py`, `backend/app/agent/prompts.py`, `backend/tests/integration/test_field_edit.py`, `backend/tests/eval/test_eval_stub.py`, `frontend/src/components/review/field-editor.tsx`, `frontend/src/components/review/side-panel.tsx`, `frontend/src/lib/api/items.ts`
+**Files likely touched:** `backend/alembic/versions/0005_correction_examples.py`, `backend/app/db/models.py`, `backend/app/api/items.py`, `backend/app/agent/harness.py`, `backend/app/agent/examples.py`, `backend/app/agent/prompts.py`, `backend/tests/integration/test_field_edit.py`, `backend/tests/eval/test_eval_stub.py`, `frontend/src/components/review/field-editor.tsx`, `frontend/src/components/review/side-panel.tsx`, `frontend/src/lib/api/items.ts`
 
 **Estimated scope:** M
 
@@ -841,7 +841,7 @@
 
 **Design references:** F-18、R-02-6, R-02-7, R-08-1, R-18-1〜R-18-8、AC-02-6, AC-08-8, AC-18-1〜AC-18-6、N-09, N-15、S-02.E-24, E-25、S-03.E-16, E-27, E-28、API-05, API-06, API-08、JOB-01、T-18、03-agent.md Part 2「伏せ字と修正の例」・GR-12・GR-13、EVAL-14〜EVAL-16、TC-155〜TC-161, TC-163
 
-**Files likely touched:** `backend/alembic/versions/0004_case_customers.py`, `backend/app/db/models.py`, `backend/app/api/cases.py`, `backend/app/api/case_detail.py`, `backend/app/agent/masking.py`, `backend/app/agent/client.py`, `backend/app/agent/harness.py`, `backend/app/agent/tools/save.py`, `backend/tests/unit/test_masking.py`, `backend/tests/integration/test_cases_write.py`, `backend/tests/eval/test_eval_stub.py`, `frontend/src/components/cases/new-case-dialog.tsx`, `frontend/src/components/case-detail/case-info.tsx`, `frontend/src/lib/messages.ts`
+**Files likely touched:** `backend/alembic/versions/0006_case_customers.py`, `backend/app/db/models.py`, `backend/app/api/cases.py`, `backend/app/api/case_detail.py`, `backend/app/agent/masking.py`, `backend/app/agent/client.py`, `backend/app/agent/harness.py`, `backend/app/agent/tools/save.py`, `backend/tests/unit/test_masking.py`, `backend/tests/integration/test_cases_write.py`, `backend/tests/eval/test_eval_stub.py`, `frontend/src/components/cases/new-case-dialog.tsx`, `frontend/src/components/case-detail/case-info.tsx`, `frontend/src/lib/messages.ts`
 
 **Estimated scope:** M
 

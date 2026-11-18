@@ -16,6 +16,7 @@ from claude_agent_sdk import SdkMcpTool, query
 from app.agent import prompts
 from app.agent.client import Runner, run_agent
 from app.agent.control import RunControl, Stop
+from app.agent.examples import load_examples
 from app.agent.harness import Harness
 from app.agent.job import AgentFn
 from app.agent.tool_defs import build_tools
@@ -37,11 +38,18 @@ def real_runner(role: str, tools: list[SdkMcpTool[Any]], payload: dict[str, Any]
 
 
 def _subagent_prompt(role: str, payload: dict[str, Any]) -> str:
+    corrections = json.dumps(payload.get("past_corrections", []), ensure_ascii=False)
+    examples = f"\n過去の手修正の例（past_corrections。読み方の手がかり）: {corrections}"
     if role == "extractor":
-        document = json.dumps(payload, ensure_ascii=False)
-        return f"担当の書類（この書類だけを読む。body_lines・parent は .eml の本文）: {document}"
+        document = json.dumps(
+            {k: v for k, v in payload.items() if k != "past_corrections"}, ensure_ascii=False
+        )
+        return (
+            f"担当の書類（この書類だけを読む。body_lines・parent は .eml の本文）: {document}"
+            + examples
+        )
     items = json.dumps(payload["items"], ensure_ascii=False)
-    return f"担当の書類: doc_id = {payload['doc_id']}。未解消の項目: {items}"
+    return f"担当の書類: doc_id = {payload['doc_id']}。未解消の項目: {items}" + examples
 
 
 def make_ag01(model: str, runner_factory: RunnerFactory = real_runner) -> AgentFn:
@@ -66,7 +74,7 @@ def make_ag01(model: str, runner_factory: RunnerFactory = real_runner) -> AgentF
             tools = build_tools(role, ctx, control)
             await run_query(role, _subagent_prompt(role, payload), tools, payload)
 
-        harness = Harness(ctx, control, trace, run_subagent)
+        harness = Harness(ctx, control, trace, run_subagent, load_examples(ctx.engine))
         tools = build_tools("orchestrator", ctx, control, harness)
         await run_query("orchestrator", "この案件の書類一式を整理してください。", tools, {})
 

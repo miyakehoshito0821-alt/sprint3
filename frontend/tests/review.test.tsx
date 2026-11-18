@@ -525,12 +525,77 @@ describe("値を直す（E-30）・候補（E-20）・確認済み（E-21）", (
     expect(calls.find((c) => c.method === "PATCH")).toEqual({
       method: "PATCH",
       url: "/api/v1/cases/c1/items/i1/fields/od",
-      body: { version: 5, value: "168.30" },
+      body: { version: 5, value: "168.30", reason: null },
     });
     await waitFor(() => expect(cellAt(1, 3).className).toContain("cell-ok"));
     expect(cellAt(1, 3).textContent).toBe("168.30手");
     const remain = document.querySelector('[data-id="S-04.E-03"] .remain-num') as HTMLElement;
     expect(remain.textContent).toBe("1");
+  });
+
+  it("修正理由を入れて反映すると、値と一緒に送る（E-34、R-10-2）", async () => {
+    const calls = routeEdits((call) =>
+      call.method === "PATCH" ? change({ value: "168.30", judgement: "ok" }) : undefined,
+    );
+    renderView();
+    await screen.findByRole("table");
+    fireEvent.click(cellAt(1, 3));
+    fireEvent.change(await screen.findByLabelText("値を直す"), { target: { value: "168.30" } });
+    fireEvent.change(screen.getByPlaceholderText("修正理由（任意）例: 図面で WT 6.02 を確認"), {
+      target: { value: " 図面で確認 " },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "反映" }));
+
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({
+        version: 5,
+        value: "168.30",
+        reason: "図面で確認",
+      }),
+    );
+  });
+
+  it("履歴の手修正には、修正理由があれば「（理由: …）」を付ける", async () => {
+    routeEdits((call) =>
+      call.url.endsWith("/detail")
+        ? json(
+            detail({
+              histories: [
+                {
+                  action_type: "edit",
+                  before_value: "60.3",
+                  after_value: "168.30",
+                  comment: "図面で確認",
+                  user_name: "山田 太郎",
+                  created_at: "2026-11-12T01:20:00Z",
+                },
+                {
+                  action_type: "edit",
+                  before_value: "168.30",
+                  after_value: "168.3",
+                  comment: null,
+                  user_name: "山田 太郎",
+                  created_at: "2026-11-12T01:21:00Z",
+                },
+              ],
+            }),
+          )
+        : undefined,
+    );
+    renderView();
+    await screen.findByRole("table");
+
+    fireEvent.click(cellAt(1, 3));
+
+    const history = await waitFor(() => {
+      const element = document.querySelector('[data-id="S-04.E-22"]');
+      expect(element?.textContent).toContain("理由");
+      return element as HTMLElement;
+    });
+    expect(history.textContent).toContain("手修正 60.3 → 168.30（理由: 図面で確認）");
+    expect(history.textContent).toContain("手修正 168.30 → 168.3");
+    expect(history.textContent).not.toContain("168.3（理由");
   });
 
   it("外径が mm の数字でなければ送らずに直下に文言を出す（R-10-4）", async () => {

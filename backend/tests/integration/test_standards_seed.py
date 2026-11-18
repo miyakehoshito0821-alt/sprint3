@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.engine import make_url
 
-from app.db.migrate import downgrade_one, upgrade_to_head
+from app.db.migrate import downgrade_to, upgrade_to_head
 from tests.fixtures.generate import FIXTURES_DIR
 
 SEED_DIR = Path(__file__).resolve().parents[2] / "app" / "db" / "seed"
@@ -107,8 +107,7 @@ def test_standards_seed_is_removed_by_downgrade_and_applied_again() -> None:
         upgrade_to_head(url)
         standards, dimensions, grades = counts()
         assert standards == 4 and dimensions > 0 and grades > 0
-        downgrade_one(url)  # 0004 確認済みのコメントを任意に（ADR-012）
-        downgrade_one(url)  # 0003 規格表の中身
+        downgrade_to(url, "0002")  # 0003 規格表の中身まで戻す（あとのマイグレーションも戻る）
         assert counts() == (4, 0, 0)
         upgrade_to_head(url)
         assert counts() == (4, dimensions, grades)

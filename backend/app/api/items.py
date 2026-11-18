@@ -20,6 +20,7 @@ from app.db.history import record_case_history
 from app.db.models import (
     Case,
     CaseVersion,
+    CorrectionExample,
     Document,
     FieldCitation,
     FieldConflict,
@@ -391,6 +392,7 @@ class FieldEditInput(BaseModel):
     version: int = Field(ge=1)
     value: str | None = None
     candidate_id: uuid.UUID | None = None
+    reason: str | None = None  # 修正理由（任意。R-10-2）
 
 
 class ConfirmationInput(BaseModel):
@@ -513,6 +515,45 @@ def change_out(
     )
 
 
+EXAMPLE_KINDS = frozenset({"xlsx", "pdf", "eml"})
+
+
+def correction_example(
+    db: Session,
+    case: Case,
+    field: LineField,
+    user: CurrentUser,
+    before: str | None,
+    after: str | None,
+    reason: str | None,
+) -> CorrectionExample:
+    """T-17 の修正の例 1 件（R-17-1, R-17-2）。規格はその行の std、形式は最初の引用元の書類。"""
+    db.flush()
+    standard = db.scalar(
+        select(LineField.value).where(
+            LineField.item_line_id == field.item_line_id, LineField.field_name == "std"
+        )
+    )
+    kind = db.scalar(
+        select(Document.kind)
+        .join(FieldCitation, FieldCitation.document_id == Document.id)
+        .where(FieldCitation.line_field_id == field.id)
+        .order_by(FieldCitation.sort_order)
+        .limit(1)
+    )
+    return CorrectionExample(
+        id=uuid.uuid4(),
+        case_id=case.id,
+        user_id=user.id,
+        field_name=field.field_name,
+        before_value=before,
+        after_value=after,
+        reason=reason,
+        standard=standard,
+        document_kind=kind if kind in EXAMPLE_KINDS else None,
+    )
+
+
 def bump(case: Case) -> None:
     case.version += 1
     case.updated_at = datetime.now(UTC)
@@ -533,6 +574,9 @@ def edit_field(
     if by_value == (body.candidate_id is not None):
         raise _invalid("value", "", "入力の内容を確かめてください")  # 画面は片方だけを送る
     value = normalize_value(body.value)
+    reason = (body.reason or "").strip() or None
+    if reason is not None and len(reason) > 500:
+        raise _invalid("reason", "R-10-2", "入力の内容を確かめてください")
     if by_value:
         message = value_error(field_name, value)
         if message:
@@ -568,8 +612,10 @@ def edit_field(
             action_type="pick_candidate" if body.candidate_id is not None else "edit",
             before_value=before,
             after_value=value,
+            comment=reason,
         )
     )
+    db.add(correction_example(db, case, field, user, before, value, reason))
     changed, fields = rejudge_run(db, str(case.current_run_id))
     changed.add(field.id)
     bump(case)

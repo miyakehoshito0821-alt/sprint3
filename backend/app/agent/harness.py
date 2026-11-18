@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.agent.control import RunControl
+from app.agent.examples import Example
 from app.agent.guardrails import refine_allowed
 from app.agent.tools.context import RunContext, ToolError, document_in_run
 from app.agent.tools.documents import list_documents
@@ -32,8 +33,10 @@ class Harness:
         control: RunControl,
         trace: TraceWriter,
         run_subagent: SubagentRunner,
+        examples: list[Example] | None = None,
     ) -> None:
         self.ctx = ctx
+        self.examples = examples or []
         self.control = control
         self.trace = trace
         self.run_subagent = run_subagent
@@ -101,8 +104,13 @@ class Harness:
                     "doc_id": parent["doc_id"],
                     "body_lines": body(parent["doc_id"]),
                 }
+            payload["past_corrections"] = self.past_corrections()
             payloads[doc_id] = payload
         return payloads
+
+    def past_corrections(self) -> list[dict[str, Any]]:
+        """抽出・再読サブエージェントに渡す修正の例（R-17-3, R-17-4）。"""
+        return [example.payload() for example in self.examples]
 
     async def extract_documents(self, doc_ids: list[str]) -> dict[str, Any]:
         self._check_unread(doc_ids)
@@ -189,7 +197,11 @@ class Harness:
         before = self._values(items)
         await self._run_all(
             [
-                ("rereader", doc_id, {"doc_id": doc_id, "items": group})
+                (
+                    "rereader",
+                    doc_id,
+                    {"doc_id": doc_id, "items": group, "past_corrections": self.past_corrections()},
+                )
                 for doc_id, group in sorted(groups.items())
             ]
         )

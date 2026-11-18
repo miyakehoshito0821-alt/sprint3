@@ -232,3 +232,17 @@ class CaseVersion(Base):  # T-15
     unconfirmed_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     unconfirmed_at: Mapped[datetime | None]
     unconfirm_reason: Mapped[str | None]
+
+
+class CorrectionExample(Base):  # T-17
+    __tablename__ = "correction_examples"
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    field_name: Mapped[str]
+    before_value: Mapped[str | None]
+    after_value: Mapped[str | None]
+    reason: Mapped[str | None]
+    standard: Mapped[str | None]
+    document_kind: Mapped[str | None]
+    created_at: Mapped[datetime] = created()

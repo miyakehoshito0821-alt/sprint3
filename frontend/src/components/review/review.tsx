@@ -210,10 +210,11 @@ export function ReviewView({ caseId }: { caseId: string }) {
     toast(message);
   }
 
-  function apply(value: string) {
+  function apply(value: string, reason: string | null) {
     if (!items || !selection) return;
     editField(caseId, selection.itemId, selection.field, items.case.version, {
       value: value.trim() === "" ? null : value.trim(),
+      reason,
     })
       .then((result) => changed(result, "値を反映し、検証をかけ直しました"))
       .catch((caught: unknown) => failed(caught, "value"));

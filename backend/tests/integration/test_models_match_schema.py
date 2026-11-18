@@ -5,7 +5,7 @@ import os
 from sqlalchemy import Engine, create_engine, inspect, text
 from sqlalchemy.engine import make_url
 
-from app.db.migrate import downgrade_one, upgrade_to_head
+from app.db.migrate import downgrade_to, upgrade_to_head
 from app.db.models import Base
 
 
@@ -30,9 +30,7 @@ def test_migration_can_be_rolled_back_and_applied_again() -> None:
     url = base.set(database="test_salt_pipe_migrate").render_as_string(hide_password=False)
 
     upgrade_to_head(url)
-    downgrade_one(url)  # 0004 確認済みのコメントを任意に（ADR-012）
-    downgrade_one(url)  # 0003 規格表の中身（tests/integration/test_standards_seed.py）
-    downgrade_one(url)  # 0002 documents.is_scanned
+    downgrade_to(url, "0001")  # 0002 documents.is_scanned まで戻す（あとのマイグレーションも戻る）
     scratch = create_engine(url)
     tables = inspect(scratch).get_table_names()
     assert "documents" in tables

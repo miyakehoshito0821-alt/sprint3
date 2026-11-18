@@ -127,7 +127,7 @@ export function editField(
   itemId: string,
   field: FieldName,
   version: number,
-  change: { value: string | null } | { candidate_id: string },
+  change: { value: string | null; reason: string | null } | { candidate_id: string },
 ): Promise<FieldChange> {
   return apiFetch(`/cases/${caseId}/items/${itemId}/fields/${field}`, {
     method: "PATCH",

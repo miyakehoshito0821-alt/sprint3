@@ -20,3 +20,8 @@ def upgrade_to_head(database_url: str) -> None:
 
 def downgrade_one(database_url: str) -> None:
     command.downgrade(alembic_config(database_url), "-1")
+
+
+def downgrade_to(database_url: str, revision: str) -> None:
+    """指定のリビジョンまで戻す（テストと手作業の戻し用）。"""
+    command.downgrade(alembic_config(database_url), revision)
