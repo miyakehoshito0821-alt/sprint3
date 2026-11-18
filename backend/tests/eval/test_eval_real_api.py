@@ -214,6 +214,20 @@ EXAMPLES = [
 ]
 
 
+def without_images(value: Any) -> Any:
+    """ページの画像（base64）は伏せない対象なので、検索から外す（R-18-3）。
+
+    base64 の中には、たまたま「EUR4」のような並びが出ることがある。
+    """
+    if isinstance(value, dict):
+        if value.get("type") == "image":
+            return None
+        return {key: without_images(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [without_images(item) for item in value]
+    return value
+
+
 def recording_ag01(seen: list[dict[str, Any]]) -> Any:
     """本物の AG-01。サブエージェントへの入力（伏せたあとのもの）を記録する。"""
 
@@ -282,7 +296,8 @@ def test_tc160_masking_keeps_the_accuracy_and_hides_customers_and_prices(
     trace = trace_of(tmp_path, run_id)
     check_common(sample, detail, outputs(engine, run_id), trace)
     returned = json.dumps(
-        [r.get("output") for r in trace if r["kind"] == "tool_result"], ensure_ascii=False
+        [without_images(r.get("output")) for r in trace if r["kind"] == "tool_result"],
+        ensure_ascii=False,
     )
     inputs = json.dumps([s["payload"] for s in seen], ensure_ascii=False)
     for sent in (returned, inputs):
