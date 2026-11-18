@@ -395,7 +395,7 @@ class FieldEditInput(BaseModel):
 
 class ConfirmationInput(BaseModel):
     version: int = Field(ge=1)
-    comment: str
+    comment: str | None = None  # 任意（ADR-012）
 
 
 def _invalid(field: str, rule: str, message: str) -> ApiError:
@@ -589,12 +589,10 @@ def confirm_field(
     user: AuthUser,
     db: Db,
 ) -> FieldChangeOut:
-    """API-18。値を変えずに、コメントつきで確認済みにする。"""
+    """API-18。値を変えずに確認済みにする。コメントは任意（R-11-1、ADR-012）。"""
     check_field_name(field_name)
-    comment = body.comment.strip()
-    if not comment:
-        raise _invalid("comment", "R-11-1", "理由のコメントを入力してください")
-    if len(comment) > 500:
+    comment = (body.comment or "").strip() or None
+    if comment is not None and len(comment) > 500:
         raise _invalid("comment", "", "入力の内容を確かめてください")
     case = load_case_for_edit(db, case_id, body.version)
     field = load_field(db, case.id, item_id, field_name)
@@ -615,7 +613,7 @@ def confirm_field(
     return change_out(db, case, {field.id})
 
 
-def confirm(field: LineField, user: CurrentUser, comment: str) -> None:
+def confirm(field: LineField, user: CurrentUser, comment: str | None) -> None:
     field.confirmed_comment = comment
     field.confirmed_by = user.id
     field.confirmed_at = datetime.now(UTC)

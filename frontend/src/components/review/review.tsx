@@ -228,7 +228,7 @@ export function ReviewView({ caseId }: { caseId: string }) {
       .catch((caught: unknown) => failed(caught, "value"));
   }
 
-  function confirmItem(comment: string) {
+  function confirmItem(comment: string | null) {
     if (!items || !selection) return;
     confirmField(caseId, selection.itemId, selection.field, items.case.version, comment)
       .then((result) => changed(result, "確認済みにしました"))

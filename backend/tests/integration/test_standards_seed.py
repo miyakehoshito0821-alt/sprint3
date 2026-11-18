@@ -107,7 +107,8 @@ def test_standards_seed_is_removed_by_downgrade_and_applied_again() -> None:
         upgrade_to_head(url)
         standards, dimensions, grades = counts()
         assert standards == 4 and dimensions > 0 and grades > 0
-        downgrade_one(url)
+        downgrade_one(url)  # 0004 確認済みのコメントを任意に（ADR-012）
+        downgrade_one(url)  # 0003 規格表の中身
         assert counts() == (4, 0, 0)
         upgrade_to_head(url)
         assert counts() == (4, dimensions, grades)

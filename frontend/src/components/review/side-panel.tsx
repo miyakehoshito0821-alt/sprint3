@@ -106,7 +106,9 @@ function CitationPreview({ citation }: { citation: Citation }) {
 }
 
 function historyText(history: FieldDetail["histories"][number]): string {
-  if (history.action_type === "confirm") return `確認済み: ${history.comment ?? ""}`;
+  if (history.action_type === "confirm") {
+    return history.comment ? `確認済み: ${history.comment}` : "確認済み（コメントなし）";
+  }
   return `手修正 ${history.before_value || "（空欄）"} → ${history.after_value || "（空欄）"}`;
 }
 

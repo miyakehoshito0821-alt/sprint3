@@ -784,13 +784,13 @@
 **Description:** 確認済みのコメントを任意にする。T-10・T-13 の制約を緩めるマイグレーション（戻すときは、コメントの無い確認済みの行があれば止めて件数を出す）、API-18 で空を受け付ける、S-04 の E-21（プレースホルダーに「（任意）」、入力エラーを出さない）・E-22（「確認済み（コメントなし）」）・E-31（コメントが無ければ出さない）。
 
 **Acceptance criteria:**
-- [ ] コメントが空でも確認済みにでき、操作者・日時が履歴に残る。501 文字は E-VALIDATION（TC-058）
-- [ ] マイグレーションを当てて戻せる。コメントの無い確認済みの行があるときは、戻す前に止まって件数を出す
-- [ ] S-04 の確認済みの欄と履歴の見た目が、直したモック #S-04 と一致する
+- [x] コメントが空でも確認済みにでき、操作者・日時が履歴に残る。501 文字は E-VALIDATION（TC-058）
+- [x] マイグレーションを当てて戻せる。コメントの無い確認済みの行があるときは、戻す前に止まって件数を出す
+- [x] S-04 の確認済みの欄と履歴の見た目が、直したモック #S-04 と一致する — 2026-11-18 エージェントが 1280 / 1920 で、確認前の欄と、コメントなしで確認したあとの履歴を並べて確かめた。修正理由の欄（E-34）は Task 35
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc058 or tc137" && npm --prefix frontend run test`
-- [ ] Manual check: `docker compose exec backend uv run alembic downgrade -1` と upgrade を流す
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc058 or tc137" && npm --prefix frontend run test`
+- [x] Manual check: `docker compose exec backend uv run alembic downgrade -1` と upgrade を流す — 2026-11-18 開発用の DB で 0004 → 0003 → 0004
 
 **Dependencies:** なし（Checkpoint E のあと）
 

@@ -141,7 +141,7 @@ export function confirmField(
   itemId: string,
   field: FieldName,
   version: number,
-  comment: string,
+  comment: string | null, // 任意（ADR-012）
 ): Promise<FieldChange> {
   return apiFetch(`/cases/${caseId}/items/${itemId}/fields/${field}/confirmations`, {
     method: "POST",

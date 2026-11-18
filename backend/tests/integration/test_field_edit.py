@@ -276,8 +276,8 @@ def test_tc059_confirming_records_the_operator_time_and_comment(
     ]
 
 
-def test_tc058_an_empty_comment_cannot_confirm(
-    client: TestClient, reviewed: dict[str, Any]
+def test_tc058_an_empty_comment_still_confirms_and_keeps_the_operator_and_time(
+    client: TestClient, engine: Engine, reviewed: dict[str, Any]
 ) -> None:
     body = items_of(client, reviewed["case_id"])
     mail_line = body["lines"][2]["item_id"]
@@ -287,11 +287,30 @@ def test_tc058_an_empty_comment_cannot_confirm(
         json={"version": body["case"]["version"], "comment": "   "},
     )
 
-    assert response.status_code == 400
-    error = response.json()["error"]
-    assert error["code"] == "E-VALIDATION"
-    assert error["message"] == "理由のコメントを入力してください"
-    assert cell(items_of(client, reviewed["case_id"]), mail_line, "deliv")["confirmed"] is False
+    assert response.status_code == 200, response.text
+    assert cell(items_of(client, reviewed["case_id"]), mail_line, "deliv")["confirmed"] is True
+    detail = client.get(f"{base_url(reviewed, mail_line, 'deliv')}/detail").json()
+    assert detail["field"]["confirmed_comment"] is None
+    assert detail["field"]["confirmed_by_name"] == operator(engine)
+    assert detail["field"]["confirmed_at"] is not None
+    assert histories(engine, mail_line, "deliv") == [
+        ("confirm", None, None, None, operator(engine))
+    ]
+
+
+def test_tc058_a_comment_may_be_left_out_but_not_longer_than_500(
+    client: TestClient, reviewed: dict[str, Any]
+) -> None:
+    body = items_of(client, reviewed["case_id"])
+    mail_line, version = body["lines"][2]["item_id"], body["case"]["version"]
+    url = f"{base_url(reviewed, mail_line, 'deliv')}/confirmations"
+
+    too_long = client.post(url, json={"version": version, "comment": "x" * 501})
+    omitted = client.post(url, json={"version": version})
+
+    assert too_long.status_code == 400
+    assert too_long.json()["error"]["message"] == "入力の内容を確かめてください"
+    assert omitted.status_code == 200, omitted.text
 
 
 def test_api18_rejects_ok_items_and_items_already_confirmed(

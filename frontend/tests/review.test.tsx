@@ -609,7 +609,7 @@ describe("値を直す（E-30）・候補（E-20）・確認済み（E-21）", (
     );
   });
 
-  it("コメントが空なら確認済みにせず、入れると API-18 を呼んでトーストを出す", async () => {
+  it("コメントが空のままでも API-18 を呼んで確認済みにする（ADR-012）", async () => {
     const calls = routeEdits((call) =>
       call.method === "POST" && call.url.endsWith("/confirmations")
         ? change({ value: "114.30", judgement: "warn", confirmed: true, manually_edited: false })
@@ -618,24 +618,86 @@ describe("値を直す（E-30）・候補（E-20）・確認済み（E-21）", (
     renderView();
     await screen.findByRole("table");
     fireEvent.click(cellAt(1, 3));
-    const button = await screen.findByRole("button", { name: "確認済みにする" });
-
-    fireEvent.click(button);
-    expect(await screen.findByText("理由のコメントを入力してください")).toBeTruthy();
-    expect(calls.some((c) => c.url.endsWith("/confirmations"))).toBe(false);
-
-    fireEvent.change(
-      screen.getByPlaceholderText("確かめた内容（例: 技術部門 田中氏に確認済み、特寸対応可）"),
-      { target: { value: "特寸で対応可" } },
+    const comment = await screen.findByPlaceholderText(
+      "（任意）確かめた内容（例: 技術部門 田中氏に確認済み、特寸対応可）",
     );
-    fireEvent.click(button);
+
+    fireEvent.click(screen.getByRole("button", { name: "確認済みにする" }));
+
+    expect(await screen.findByText("確認済みにしました")).toBeTruthy();
+    expect(screen.queryByText("理由のコメントを入力してください")).toBeNull();
+    expect(calls.find((c) => c.url.endsWith("/confirmations"))?.body).toEqual({
+      version: 5,
+      comment: null,
+    });
+    await waitFor(() => expect(cellAt(1, 3).className).toContain("cell-done"));
+    expect(comment).toBeTruthy();
+  });
+
+  it("コメントを入れれば、そのコメントで確認済みにする", async () => {
+    const calls = routeEdits((call) =>
+      call.method === "POST" && call.url.endsWith("/confirmations")
+        ? change({ value: "114.30", judgement: "warn", confirmed: true, manually_edited: false })
+        : undefined,
+    );
+    renderView();
+    await screen.findByRole("table");
+    fireEvent.click(cellAt(1, 3));
+    fireEvent.change(
+      await screen.findByPlaceholderText(
+        "（任意）確かめた内容（例: 技術部門 田中氏に確認済み、特寸対応可）",
+      ),
+      { target: { value: " 特寸で対応可 " } },
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "確認済みにする" }));
 
     expect(await screen.findByText("確認済みにしました")).toBeTruthy();
     expect(calls.find((c) => c.url.endsWith("/confirmations"))?.body).toEqual({
       version: 5,
       comment: "特寸で対応可",
     });
-    await waitFor(() => expect(cellAt(1, 3).className).toContain("cell-done"));
+  });
+
+  it("コメントの無い確認済みは、履歴に「確認済み（コメントなし）」と出し、コメントの欄を出さない", async () => {
+    routeEdits((call) =>
+      call.url.endsWith("/detail")
+        ? json(
+            detail({
+              field: {
+                ...cell("i1", "od", { value: "114.30", judgement: "warn", confirmed: true }),
+                auto_fixed_from: null,
+                auto_fix_reason: null,
+                confirmed_comment: null,
+                confirmed_by_name: "山田 太郎",
+                confirmed_at: "2026-11-12T01:22:00Z",
+              },
+              histories: [
+                {
+                  action_type: "confirm",
+                  before_value: null,
+                  after_value: null,
+                  comment: null,
+                  user_name: "山田 太郎",
+                  created_at: "2026-11-12T01:22:00Z",
+                },
+              ],
+            }),
+          )
+        : undefined,
+    );
+    renderView();
+    await screen.findByRole("table");
+
+    fireEvent.click(cellAt(1, 3));
+
+    const history = await waitFor(() => {
+      const element = document.querySelector('[data-id="S-04.E-22"]');
+      expect(element?.textContent).toContain("確認済み（コメントなし）");
+      return element as HTMLElement;
+    });
+    expect(history.textContent).toContain("2026-11-12 10:22 山田 太郎 ・ 確認済み（コメントなし）");
+    expect(document.querySelector('[data-id="S-04.E-31"]')).toBeNull();
   });
 
   it("確認中でないと拒まれたら、その文言をトーストに出す", async () => {

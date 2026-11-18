@@ -28,7 +28,7 @@ export function FieldEditor({
   valueRef: RefObject<HTMLInputElement | null>;
   onApply: (value: string) => void;
   onPick: (candidateId: string) => void;
-  onConfirm: (comment: string) => void;
+  onConfirm: (comment: string | null) => void;
   onClientError: (errors: Partial<EditorErrors>) => void;
 }) {
   const [value, setValue] = useState(cell.value ?? "");
@@ -46,11 +46,7 @@ export function FieldEditor({
   }
 
   function confirm() {
-    if (!comment.trim()) {
-      onClientError({ comment: "理由のコメントを入力してください" }); // R-11-1
-      return;
-    }
-    onConfirm(comment.trim());
+    onConfirm(comment.trim() || null); // コメントは任意（R-11-1、ADR-012）
   }
 
   return (
@@ -104,7 +100,7 @@ export function FieldEditor({
           <Textarea
             rows={2}
             value={comment}
-            placeholder="確かめた内容（例: 技術部門 田中氏に確認済み、特寸対応可）"
+            placeholder="（任意）確かめた内容（例: 技術部門 田中氏に確認済み、特寸対応可）"
             aria-invalid={errors.comment ? true : undefined}
             onChange={(e) => setComment(e.target.value)}
           />
