@@ -242,3 +242,32 @@ def test_tc159_a_masking_error_stops_the_run_without_passing_the_output(
     assert results and all("output" not in r for r in results)
     assert not [r for r in trace if r["kind"] == "text"]  # 止まったあとのメッセージは無い
     assert scalar(engine, "SELECT count(*) FROM item_lines") == 0  # 作業領域は捨てる
+
+
+def test_tc155_customer_names_in_tool_errors_are_masked_too(
+    make_client: Callable[..., TestClient], engine: Engine, tmp_path: Path
+) -> None:
+    """エラーを返したツールの文（ファイル名）も伏せてから渡す（レビューの指摘 1）。
+
+    LLM が受け取る文とトレースの両方を確かめる。
+    """
+    errors: list[Any] = []
+
+    async def wrong_reader(llm: Llm, payload: dict[str, Any]) -> None:
+        if payload["kind"] == "xlsx":  # .xlsx を PDF として読む → ファイル名の入ったエラー
+            errors.append(
+                await llm.call(
+                    "read_pdf_text", {"doc_id": payload["doc_id"], "page_from": 1, "page_to": 1}
+                )
+            )
+        await extract(llm, payload)
+
+    client = make_client(recording({**NORMAL, "extractor": wrong_reader}, []))
+
+    case_id, run_id = start(client, [CUSTOMER])
+
+    assert finished(client, case_id)["case"]["status"] == "確認中"
+    assert errors and "error" in errors[0]
+    assert "[CLIENT_A]" in errors[0]["error"]
+    assert CUSTOMER not in json.dumps(errors, ensure_ascii=False)
+    assert CUSTOMER not in json.dumps(trace_of(tmp_path, run_id), ensure_ascii=False)

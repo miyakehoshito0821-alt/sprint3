@@ -17,11 +17,16 @@ from collections.abc import Callable, Iterable
 from typing import Any
 
 CLIENT_LETTERS = "ABCDE"
-_NUMBER = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
+# 桁数に上限を付け、数字の並びの途中からは照合を始めない（長い数字の並びで二乗の時間にしない）
+_NUMBER = r"\d{1,3}(?:,\d{3})+(?:\.\d{1,6})?|\d{1,15}(?:\.\d{1,6})?"
 _PREFIX = r"(?:US\$|USD|JPY|EUR|[¥￥$＄€])"
 _SUFFIX = r"(?:円|JPY|USD|EUR)"
-PRICE = re.compile(rf"(?<![A-Za-z]){_PREFIX}\s?(?:{_NUMBER})|(?:{_NUMBER})\s?{_SUFFIX}(?![A-Za-z])")
+PRICE = re.compile(
+    rf"(?<![A-Za-z]){_PREFIX}\s?(?:{_NUMBER})"
+    rf"|(?<![\d.,])(?:{_NUMBER})\s?{_SUFFIX}(?![A-Za-z])"
+)
 TOKEN = re.compile(r"\[(?:CLIENT_[A-E]|PRICE_\d+)\]")
+_ANY_TOKEN = re.compile(r"\[(?:CLIENT_[A-E]|CLIENT_EXAMPLE|PRICE_\d+|PRICE_EXAMPLE)\]")
 PRICE_HEADERS = ("単価", "金額", "価格", "unit price", "price", "amount", "total")
 _COLUMN = re.compile(r"^([A-Z]+)(\d+)$")
 
@@ -37,12 +42,14 @@ def _normalize(text: str) -> tuple[str, list[int]]:
     return "".join(chars), positions
 
 
-def _spans(text: str, name: str) -> list[tuple[int, int]]:
+def _spans(
+    text: str, name: str, normalized: tuple[str, list[int]] | None = None
+) -> list[tuple[int, int]]:
     """text の中の name の出現（元の位置）。重ならないものを前から。"""
     needle, _ = _normalize(name.strip())
     if not needle:
         return []
-    haystack, positions = _normalize(text)
+    haystack, positions = normalized or _normalize(text)
     spans: list[tuple[int, int]] = []
     start = haystack.find(needle)
     while start >= 0:
@@ -53,11 +60,33 @@ def _spans(text: str, name: str) -> list[tuple[int, int]]:
 
 
 def _replace_names(text: str, names: Iterable[tuple[str, str]]) -> str:
-    """(顧客名, 記号) を長い名前から順に置き換える（短い名前が長い名前の一部を食わないように）。"""
-    for name, token in sorted(names, key=lambda pair: len(pair[0]), reverse=True):
-        for start, end in reversed(_spans(text, name)):
-            text = text[:start] + token + text[end:]
-    return text
+    """(顧客名, 記号) の出現を元の文から一度に集め、重ならないものを 1 回で置き換える。
+
+    重なるときは前にあるもの、同じ位置なら長い名前を採る。すでにある伏せ字の中は探さない
+    （短い名前が伏せ字の中の文字を置き換えて、戻せなくならないように）。
+    """
+    pairs = list(names)
+    if not pairs:
+        return text
+    normalized = _normalize(text)
+    taken = [(m.start(), m.end()) for m in _ANY_TOKEN.finditer(text)]
+    found = sorted(
+        (
+            (start, end, token)
+            for name, token in pairs
+            for start, end in _spans(text, name, normalized)
+        ),
+        key=lambda span: (span[0], -(span[1] - span[0])),
+    )
+    parts: list[str] = []
+    cursor = 0
+    for start, end, token in found:
+        if start < cursor or any(start < t_end and t_start < end for t_start, t_end in taken):
+            continue
+        parts += [text[cursor:start], token]
+        cursor = end
+    parts.append(text[cursor:])
+    return "".join(parts)
 
 
 def _is_price_header(value: str) -> bool:
@@ -105,13 +134,28 @@ class Masker:
 
     @staticmethod
     def price_columns(cells: Iterable[dict[str, Any]]) -> set[tuple[str, str]]:
-        """.xlsx の見出しに価格の言葉を含む列（シート名, 列の記号）。"""
-        columns: set[tuple[str, str]] = set()
+        """.xlsx の見出しに価格の言葉を含む列（シート名, 列の記号）。
+
+        見出しの行は、シートごとに価格の言葉（数字を含まない）が最初に出た行とする。
+        表の下の「TOTAL」の集計行のような、見出しの行より下のセルでは列を決めない。
+        """
+        headers: dict[str, list[tuple[int, str]]] = {}
         for cell in cells:
             match = _COLUMN.match(str(cell.get("address", "")))
             value = cell.get("value")
-            if match and isinstance(value, str) and _is_price_header(value):
-                columns.add((str(cell.get("sheet")), match.group(1)))
+            if (
+                match
+                and isinstance(value, str)
+                and not any(char.isdigit() for char in value)
+                and _is_price_header(value)
+            ):
+                headers.setdefault(str(cell.get("sheet")), []).append(
+                    (int(match.group(2)), match.group(1))
+                )
+        columns: set[tuple[str, str]] = set()
+        for sheet, found in headers.items():
+            header_row = min(row for row, _ in found)
+            columns |= {(sheet, column) for row, column in found if row == header_row}
         return columns
 
     def mask_cell(self, cell: dict[str, Any], columns: set[tuple[str, str]]) -> dict[str, Any]:

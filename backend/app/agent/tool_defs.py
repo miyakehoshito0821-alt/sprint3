@@ -55,7 +55,14 @@ def _error(code: str, message: str) -> dict[str, Any]:
     return {"content": [{"type": "text", "text": f"{code}: {message}"}], "is_error": True}
 
 
-def _wrap(name: str, control: RunControl, handler: Handler) -> Handler:
+def _wrap(
+    name: str, control: RunControl, handler: Handler, masker: Masker | None = None
+) -> Handler:
+    """エラーの文は、ここで伏せ字にしてから返す（GR-12）。
+
+    エラーの結果は PostToolUseFailure で知らされ、フックでは差し替えられないため。
+    """
+
     async def run(args: dict[str, Any]) -> dict[str, Any]:
         try:
             control.before_tool(name)
@@ -67,7 +74,8 @@ def _wrap(name: str, control: RunControl, handler: Handler) -> Handler:
             if error.code in STOPPING:
                 detail = error.message if error.code == "FILE_UNREADABLE" else None
                 control.hold(Stop(error.code, detail, error.document_id))
-            return _error(error.code, error.message)
+            message = masker.mask(error.message) if masker is not None else error.message
+            return _error(error.code, message)
         if isinstance(result, dict) and isinstance(result.get("image"), bytes):
             data = base64.b64encode(result["image"]).decode("ascii")
             return {
@@ -293,6 +301,7 @@ def build_tools(
                 _restoring(masker, defs[n][2])
                 if masker is not None and n in RESTORING
                 else defs[n][2],
+                masker,
             ),
         )
         for n in names

@@ -178,7 +178,7 @@ def trace_hooks(trace: TraceWriter, masking: ToolOutputMasker | None = None) -> 
                 tool=hook_input["tool_name"],
                 input=masked_input(hook_input["tool_input"]),
                 is_error=True,
-                error=hook_input["error"],
+                error=masked_input(hook_input["error"]),
                 tool_use_id=tool_use_id,
             )
         return {}

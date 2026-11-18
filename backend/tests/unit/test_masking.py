@@ -103,3 +103,40 @@ def test_tc163_examples_use_example_tokens_without_numbers() -> None:
     assert examples.mask("Old Client Ltd 向け ¥3,000 と US$ 5") == (
         "[CLIENT_EXAMPLE] 向け [PRICE_EXAMPLE] と [PRICE_EXAMPLE]"
     )
+
+
+def test_long_runs_of_digits_are_masked_in_linear_time() -> None:
+    """価格の正規表現が、数字の長い並びで二乗の時間にならない（レビューの指摘 2）。"""
+    import time
+
+    masker = Masker([])
+    started = time.perf_counter()
+
+    masked = masker.mask("1" * 20000 + " と ¥1,250")
+
+    assert time.perf_counter() - started < 0.5
+    assert masked.endswith("と [PRICE_1]")
+
+
+def test_short_customer_names_do_not_break_tokens_and_restore_exactly() -> None:
+    """短い名前が、先に置いた伏せ字の中の文字を置き換えない（監査 L-1）。"""
+    masker = Masker(["ACME", "A"])
+
+    masked = masker.mask("ACME and A team")
+
+    assert masked == "[CLIENT_A] [CLIENT_B]nd [CLIENT_B] te[CLIENT_B]m"
+    assert "[CLIENT_[" not in masked
+
+
+def test_only_the_header_row_decides_price_columns() -> None:
+    """表の下の TOTAL の行で、品名の列が価格の列にならない（レビューの指摘 3）。"""
+    cells = [
+        {"sheet": "S", "address": "B4", "value": "Description"},
+        {"sheet": "S", "address": "C4", "value": "Unit Price"},
+        {"sheet": "S", "address": "B5", "value": 'SMLS PIPE 4" SCH40'},
+        {"sheet": "S", "address": "C5", "value": "980"},
+        {"sheet": "S", "address": "B20", "value": "TOTAL"},
+        {"sheet": "S", "address": "C20", "value": "98000"},
+    ]
+
+    assert Masker.price_columns(cells) == {("S", "C")}
