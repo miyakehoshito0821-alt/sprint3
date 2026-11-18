@@ -246,3 +246,11 @@ class CorrectionExample(Base):  # T-17
     standard: Mapped[str | None]
     document_kind: Mapped[str | None]
     created_at: Mapped[datetime] = created()
+
+
+class CaseCustomer(Base):  # T-18
+    __tablename__ = "case_customers"
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"))
+    position: Mapped[int]
+    name: Mapped[str]

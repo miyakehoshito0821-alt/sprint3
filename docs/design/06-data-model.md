@@ -242,7 +242,7 @@ stateDiagram-v2
 | refine_rounds | integer | NO | 0 | CHECK (0〜2) | 自己修正の巡回数 | R-07-1, GR-10 |
 | tool_calls | integer | NO | 0 | CHECK (0〜300) | ツール呼び出しの回数 | R-08-8, GR-06 |
 | tokens_total | bigint | NO | 0 | CHECK (>= 0) | LLM のトークンの累計（入力と出力の合計） | R-08-8, GR-07 |
-| failure_code | text | YES | null | CHECK (in 'LLM_API_ERROR', 'FILE_UNREADABLE', 'ROW_LIMIT', 'CANCELLED', 'TIMEOUT', 'TOOL_CALL_LIMIT', 'TOKEN_LIMIT', 'BUDGET_LIMIT', 'INTERRUPTED')。status = '失敗' のとき NOT NULL、それ以外は null | 失敗の理由（S-03.E-16 の文言は 04-screens.md の表）。BUDGET_LIMIT は GR-09 の安全網で、画面の文言は「上限到達（費用 $20）」。INTERRUPTED はサーバーの再起動で中断した実行（JOB-02） | R-08-1, R-08-8, JOB-02 |
+| failure_code | text | YES | null | CHECK (in 'LLM_API_ERROR', 'FILE_UNREADABLE', 'ROW_LIMIT', 'CANCELLED', 'TIMEOUT', 'TOOL_CALL_LIMIT', 'TOKEN_LIMIT', 'BUDGET_LIMIT', 'INTERRUPTED', 'MASKING_FAILED')。status = '失敗' のとき NOT NULL、それ以外は null | 失敗の理由（S-03.E-16 の文言は 04-screens.md の表）。BUDGET_LIMIT は GR-09 の安全網で、画面の文言は「上限到達（費用 $20）」。INTERRUPTED はサーバーの再起動で中断した実行（JOB-02）。MASKING_FAILED は機密情報を伏せられなかった実行（R-18-6） | R-08-1, R-08-8, JOB-02, R-18-6 |
 | failure_detail | text | YES | null | | 失敗の詳細。文言に差し込む値で、FILE_UNREADABLE は開けなかったファイル名、それ以外は null | R-08-1 |
 | trace_path | text | NO | — | UNIQUE | トレースファイルの保存先 | R-14-1 |
 | cancel_requested | boolean | NO | false | | 中止の要求（API-13 が書き、JOB-01 が見て止まる） | R-08-5 |
@@ -566,4 +566,4 @@ stateDiagram-v2
 
 マイグレーションは Alembic で書く（段 6 ラウンド 2）。expand → backfill → contract を守り、どの変更にも戻る道を用意する（`database-and-schema-design` の規則に従う）。初期データ（§5）もマイグレーションで投入する。適用のタイミングと環境の順は L4 インフラ・実行環境が持つ。
 
-ADR-011・ADR-012 の変更は、実装のタスクごとに 1 つずつマイグレーションを足し、それぞれ戻せるようにする: (1) ADR-012（Task 37）: T-10 の確認済みの制約を「confirmed_by と confirmed_at が同時に NOT NULL / null、コメントは確認済みのときだけ持てる」に緩め、T-13 の「confirm のときコメント必須」の制約を外し、comment に 500 文字の上限を足す (2) F-17（Task 35）: T-17 を作る (3) F-18（Task 36）: T-18 を作る。戻すとき（downgrade）は、コメントの無い確認済みの行と、T-13 のコメントの無い confirm の行があると元の制約に戻せないので、その行を見つけたら止めて件数を出す（黙って書き換えない）。
+ADR-011・ADR-012 の変更は、実装のタスクごとに 1 つずつマイグレーションを足し、それぞれ戻せるようにする: (1) ADR-012（Task 37）: T-10 の確認済みの制約を「confirmed_by と confirmed_at が同時に NOT NULL / null、コメントは確認済みのときだけ持てる」に緩め、T-13 の「confirm のときコメント必須」の制約を外し、comment に 500 文字の上限を足す (2) F-17（Task 35）: T-17 を作る (3) F-18（Task 36）: T-18 を作り、T-07.failure_code の許す値に MASKING_FAILED を足す（戻すときは MASKING_FAILED の実行があれば止めて件数を出す）。戻すとき（downgrade）は、コメントの無い確認済みの行と、T-13 のコメントの無い confirm の行があると元の制約に戻せないので、その行を見つけたら止めて件数を出す（黙って書き換えない）。

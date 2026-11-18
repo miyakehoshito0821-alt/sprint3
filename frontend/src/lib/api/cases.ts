@@ -34,10 +34,14 @@ export function listCases(): Promise<{ cases: CaseSummary[]; has_running: boolea
   return apiFetch("/cases");
 }
 
-export function createCase(name: string, receivedDate: string): Promise<{ case: CaseSummary }> {
+export function createCase(
+  name: string,
+  receivedDate: string,
+  customerNames: string[] = [],
+): Promise<{ case: CaseSummary }> {
   return apiFetch("/cases", {
     method: "POST",
-    ...jsonBody({ name, received_date: receivedDate }),
+    ...jsonBody({ name, received_date: receivedDate, customer_names: customerNames }),
   });
 }
 

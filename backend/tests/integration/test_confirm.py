@@ -223,7 +223,12 @@ def test_tc062_a_confirmed_case_cannot_change_values_documents_or_case_info(
     )
     info = client.patch(
         f"/api/v1/cases/{case_id}",
-        json={"version": version, "name": "変えた名前", "received_date": "2026-11-16"},
+        json={
+            "version": version,
+            "name": "変えた名前",
+            "received_date": "2026-11-16",
+            "customer_names": [],
+        },
     )
 
     for response in (value, document, info):

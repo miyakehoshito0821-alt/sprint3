@@ -59,6 +59,7 @@ const DETAIL = {
   documents: [],
   current_run: null,
   runs: [],
+  customer_names: [],
   versions: [],
 };
 

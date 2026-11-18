@@ -73,7 +73,12 @@ def test_tc106_all_ten_case_operations_and_item_operations_keep_operator_and_tim
     ok(
         client.patch(
             f"/api/v1/cases/{case_id}",
-            json={"version": 1, "name": "記録の案件 改", "received_date": "2026-11-16"},
+            json={
+                "version": 1,
+                "name": "記録の案件 改",
+                "received_date": "2026-11-16",
+                "customer_names": [],
+            },
         )
     )
     added = ok(

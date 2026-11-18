@@ -60,7 +60,12 @@ def json_body(api: str, version: int) -> dict[str, Any]:
     return {
         "API-01": {"login_name": login_name, "password": password},
         "API-05": {"name": f"新しい案件 {uuid.uuid4().hex[:6]}", "received_date": "2026-11-16"},
-        "API-08": {"version": version, "name": "変えた名前", "received_date": "2026-11-16"},
+        "API-08": {
+            "version": version,
+            "name": "変えた名前",
+            "received_date": "2026-11-16",
+            "customer_names": [],
+        },
         "API-11": {"version": version, "discard_edits": True},
         "API-17": {"version": version, "value": "130"},
         "API-18": {"version": version, "comment": "確認済み"},

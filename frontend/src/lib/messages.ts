@@ -30,6 +30,7 @@ export const FAILURE_REASONS = {
   TOKEN_LIMIT: "上限到達（トークン 200 万）",
   BUDGET_LIMIT: "上限到達（費用 $20）",
   INTERRUPTED: "サーバーの再起動で中断しました。もう一度実行してください",
+  MASKING_FAILED: "機密情報を伏せられなかったため、実行を止めました。もう一度実行してください",
 } as const;
 
 export function failureReason(code: keyof typeof FAILURE_REASONS, detail: string | null): string {

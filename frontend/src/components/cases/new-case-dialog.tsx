@@ -1,6 +1,6 @@
 "use client";
 
-// S-02.E-11 新規案件ダイアログ（04-screens.md S-02）
+// S-02.E-11 新規案件ダイアログ（04-screens.md S-02。E-24・E-25 顧客名）
 import { useRouter } from "next/navigation";
 import { useState, type DragEvent } from "react";
 
@@ -14,9 +14,16 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { createCase, uploadDocuments } from "@/lib/api/cases";
 import { ApiError } from "@/lib/api/client";
 import { useApiErrorHandler } from "@/lib/api/use-api-error";
+import {
+  CUSTOMER_NOTE,
+  CUSTOMER_PLACEHOLDER,
+  customerLines,
+  isCustomerError,
+} from "@/lib/customers";
 import { checkFiles } from "@/lib/documents";
 import { dueDateOf, todayIso } from "@/lib/format";
 import { useToast } from "@/components/toast";
@@ -36,7 +43,9 @@ export function NewCaseDialog({
   const [name, setName] = useState("");
   const [received, setReceived] = useState(todayIso);
   const [files, setFiles] = useState<File[]>([]);
+  const [customers, setCustomers] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [customerError, setCustomerError] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -54,13 +63,15 @@ export function NewCaseDialog({
   async function submit() {
     setPending(true);
     setError(null);
+    setCustomerError(null);
     let created: { id: string; version: number } | null = null;
     try {
-      created = (await createCase(name, received)).case;
+      created = (await createCase(name, received, customerLines(customers))).case;
     } catch (caught) {
       setPending(false);
       if (caught instanceof ApiError && FIELD_ERROR_CODES.has(caught.code)) {
-        setError(caught.message);
+        if (isCustomerError(caught.details)) setCustomerError(caught.message);
+        else setError(caught.message);
         return;
       }
       handleError(caught);
@@ -114,6 +125,24 @@ export function NewCaseDialog({
           <span className="text-muted-foreground">回答期限</span>{" "}
           <span className="num ml-2 font-medium">{received ? dueDateOf(received) : "—"}</span>
         </div>
+        <Label htmlFor="c-cust" className="mt-4 block">
+          顧客名（任意）
+        </Label>
+        <Textarea
+          id="c-cust"
+          rows={2}
+          className="mt-1.5"
+          placeholder={CUSTOMER_PLACEHOLDER}
+          value={customers}
+          onChange={(e) => setCustomers(e.target.value)}
+          data-id="S-02.E-24"
+        />
+        <div className="mt-1 text-xs text-muted-foreground">{CUSTOMER_NOTE}</div>
+        {customerError ? (
+          <div className="text-xs text-destructive mt-1" data-id="S-02.E-25">
+            {customerError}
+          </div>
+        ) : null}
         <label
           className="dropzone mt-4 block cursor-pointer"
           data-id="S-02.E-15"

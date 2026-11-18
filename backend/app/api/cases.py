@@ -14,7 +14,7 @@ from app.api.deps import AuthUser, Db
 from app.api.errors import ApiError
 from app.config import resolve_from_root
 from app.db.history import record_case_history
-from app.db.models import Case, CaseVersion, Document, ItemLine, Run
+from app.db.models import Case, CaseCustomer, CaseVersion, Document, ItemLine, Run
 from app.domain.case_metrics import deadline_badge, elapsed_minutes, to_jst_date, today_jst
 from app.domain.due_date import compute_due_date
 from app.storage.documents import delete_case_directory, delete_document
@@ -48,10 +48,43 @@ class CaseInput(BaseModel):
 
     name: str | None = None
     received_date: str | None = None
+    customer_names: list[str] | None = None  # API-05 は任意（省略は 0 件）
 
 
 class CaseUpdateInput(CaseInput):
     version: int
+    customer_names: list[str]  # API-08 は必須（その案件の顧客名を書き直す）
+
+
+MAX_CUSTOMERS = 5
+
+
+def validate_customer_names(names: list[str] | None) -> list[str]:
+    """R-02-6。前後の空白を除き、空の要素は捨てる。5 件まで、1 件 100 文字まで。"""
+    kept = [name.strip() for name in names or [] if name.strip()]
+    if len(kept) > MAX_CUSTOMERS:
+        raise _validation("customer_names", "R-02-6", "顧客名は 5 社までです")
+    if any(len(name) > 100 for name in kept):
+        raise _validation("customer_names", "R-02-6", "顧客名は 1 社 100 文字までです")
+    return kept
+
+
+def customer_names_of(db: Session, case_id: uuid.UUID) -> list[str]:
+    return list(
+        db.scalars(
+            select(CaseCustomer.name)
+            .where(CaseCustomer.case_id == case_id)
+            .order_by(CaseCustomer.position)
+        )
+    )
+
+
+def write_customer_names(db: Session, case_id: uuid.UUID, names: list[str]) -> None:
+    """T-18 のその案件の行を消し、順番 1 から書き直す。"""
+    db.execute(delete(CaseCustomer).where(CaseCustomer.case_id == case_id))
+    for position, name in enumerate(names, start=1):
+        db.add(CaseCustomer(id=uuid.uuid4(), case_id=case_id, position=position, name=name))
+    db.flush()
 
 
 def build_summary(
@@ -125,11 +158,12 @@ def _ensure_unique_name(db: Session, name: str, except_id: uuid.UUID | None = No
         raise ApiError("E-DUPLICATE-NAME", "既に存在する案件名です")
 
 
-def _snapshot(case: Case) -> dict[str, Any]:
+def _snapshot(case: Case, customer_names: list[str]) -> dict[str, Any]:
     return {
         "name": case.name,
         "received_date": case.received_date.isoformat(),
         "due_date": case.due_date.isoformat(),
+        "customer_names": customer_names,
     }
 
 
@@ -194,6 +228,7 @@ def list_cases(user: AuthUser, db: Db) -> CaseListOut:
 def create_case(body: CaseInput, user: AuthUser, db: Db) -> CaseOut:
     """API-05。"""
     name, received = validate_case_input(body)
+    customer_names = validate_customer_names(body.customer_names)
     _ensure_unique_name(db, name)
     now = datetime.now(UTC)
     case = Case(
@@ -209,8 +244,13 @@ def create_case(body: CaseInput, user: AuthUser, db: Db) -> CaseOut:
     )
     db.add(case)
     db.flush()
+    write_customer_names(db, case.id, customer_names)
     record_case_history(
-        db, case_id=case.id, user_id=user.id, action_type="case_created", after=_snapshot(case)
+        db,
+        case_id=case.id,
+        user_id=user.id,
+        action_type="case_created",
+        after=_snapshot(case, customer_names),
     )
     return CaseOut(case=summarize(db, case, now))
 
@@ -219,24 +259,26 @@ def create_case(body: CaseInput, user: AuthUser, db: Db) -> CaseOut:
 def update_case(case_id: uuid.UUID, body: CaseUpdateInput, user: AuthUser, db: Db) -> CaseOut:
     """API-08。"""
     name, received = validate_case_input(body)
+    customer_names = validate_customer_names(body.customer_names)
     case = load_case_for_update(db, case_id, body.version)
     if case.status not in EDITABLE_STATUSES:
         raise ApiError("E-STATE", "実行中・確定済みの案件は案件情報を変更できません")
     _ensure_unique_name(db, name, except_id=case.id)
-    before = _snapshot(case)
+    before = _snapshot(case, customer_names_of(db, case.id))
     case.name = name
     case.received_date = received
     case.due_date = compute_due_date(received)
     case.version += 1
     case.updated_at = datetime.now(UTC)
     db.flush()
+    write_customer_names(db, case.id, customer_names)  # 再実行は要らない（R-02-6）
     record_case_history(
         db,
         case_id=case.id,
         user_id=user.id,
         action_type="case_updated",
         before=before,
-        after=_snapshot(case),
+        after=_snapshot(case, customer_names),
     )
     return CaseOut(case=summarize(db, case))
 

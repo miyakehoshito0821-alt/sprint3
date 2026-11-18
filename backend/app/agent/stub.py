@@ -5,14 +5,16 @@ Claude Agent SDK との境目（client.run_agent の runner）に差し込み、
 """
 
 import asyncio
+import re
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, cast
 
 from claude_agent_sdk import (
     AssistantMessage,
     ClaudeAgentOptions,
     HookContext,
+    HookMatcher,
     Message,
     ResultMessage,
     SdkMcpTool,
@@ -65,11 +67,40 @@ class StubStep:
         return cls(kind="wait", status=int(seconds * 1000))
 
 
-async def _run_hooks(options: ClaudeAgentOptions, hook_input: HookInput, tool_use_id: str) -> None:
+class HookBlocked(Exception):
+    """on_failure="block" のフックが失敗した（本物の SDK はその結果を LLM に渡さない）。"""
+
+
+def _matches(matcher: HookMatcher, tool_name: str | None) -> bool:
+    return matcher.matcher is None or (
+        tool_name is not None and re.search(matcher.matcher, tool_name) is not None
+    )
+
+
+async def _run_hooks(
+    options: ClaudeAgentOptions, hook_input: HookInput, tool_use_id: str
+) -> list[dict[str, Any]]:
+    """本物の SDK のように、合うフックを呼んで hookSpecificOutput を集める。
+
+    on_failure="block" のフックが例外を投げたら HookBlocked にする。
+    """
     event: HookEvent = hook_input["hook_event_name"]
+    tool_name = hook_input.get("tool_name")
+    outputs: list[dict[str, Any]] = []
     for matcher in (options.hooks or {}).get(event, []):
+        if not _matches(matcher, tool_name if isinstance(tool_name, str) else None):
+            continue
         for callback in matcher.hooks:
-            await callback(hook_input, tool_use_id, HookContext(signal=None))
+            try:
+                output = await callback(hook_input, tool_use_id, HookContext(signal=None))
+            except Exception as error:
+                if matcher.on_failure == "block":
+                    raise HookBlocked(str(error)) from error
+                raise
+            specific = (output or {}).get("hookSpecificOutput")
+            if specific:
+                outputs.append(cast(dict[str, Any], specific))
+    return outputs
 
 
 async def run_post_hooks(
@@ -78,10 +109,11 @@ async def run_post_hooks(
     args: dict[str, Any],
     output: dict[str, Any],
     tool_use_id: str,
-) -> None:
-    """本物の SDK と同じく、ツールの後のフックを呼ぶ。
+) -> dict[str, Any]:
+    """本物の SDK と同じく、ツールの後のフックを呼び、LLM に渡す結果を返す。
 
     エラーの結果は PostToolUseFailure、それ以外は PostToolUse で知らせる。
+    updatedToolOutput があれば置き換え、block のフックが失敗したら失敗の文に置き換える。
     """
     if output.get("is_error"):
         error = " ".join(part.get("text", "") for part in output.get("content", []))
@@ -106,7 +138,52 @@ async def run_post_hooks(
             tool_use_id=tool_use_id,
             tool_response=output,
         )
-    await _run_hooks(options, hook_input, tool_use_id)
+    try:
+        outputs = await _run_hooks(options, hook_input, tool_use_id)
+    except HookBlocked:
+        return _blocked('PostToolUse hook failed; blocking because onFailure is "block"')
+    for specific in outputs:
+        if "updatedToolOutput" in specific:
+            output = specific["updatedToolOutput"]
+    return output
+
+
+def _blocked(text: str) -> dict[str, Any]:
+    return {"content": [{"type": "text", "text": text}], "is_error": True}
+
+
+async def call_tool(
+    options: ClaudeAgentOptions,
+    tool: SdkMcpTool[Any],
+    args: dict[str, Any],
+    tool_use_id: str,
+) -> dict[str, Any]:
+    """PreToolUse → ツール → PostToolUse を本物の SDK と同じ順で行い、LLM に渡る結果を返す。
+
+    PreToolUse で deny されたら、ツールを呼ばずに理由を返す。
+    """
+    name = tool_full_name(tool.name)
+    try:
+        decisions = await _run_hooks(
+            options,
+            PreToolUseHookInput(
+                hook_event_name="PreToolUse",
+                session_id="stub",
+                transcript_path="",
+                cwd="",
+                tool_name=name,
+                tool_input=args,
+                tool_use_id=tool_use_id,
+            ),
+            tool_use_id,
+        )
+    except HookBlocked:
+        return _blocked('PreToolUse hook failed; blocking because onFailure is "block"')
+    for decision in decisions:
+        if decision.get("permissionDecision") == "deny":
+            return _blocked(str(decision.get("permissionDecisionReason", "denied")))
+    output: dict[str, Any] = await tool.handler(args)
+    return await run_post_hooks(options, name, args, output, tool_use_id)
 
 
 class StubRunner:
@@ -126,21 +203,7 @@ class StubRunner:
                     content=[ToolUseBlock(id=tool_use_id, name=name, input=step.args)],
                     model="stub",
                 )
-                await _run_hooks(
-                    options,
-                    PreToolUseHookInput(
-                        hook_event_name="PreToolUse",
-                        session_id="stub",
-                        transcript_path="",
-                        cwd="",
-                        tool_name=name,
-                        tool_input=step.args,
-                        tool_use_id=tool_use_id,
-                    ),
-                    tool_use_id,
-                )
-                output = await self.tools[step.tool].handler(step.args)
-                await run_post_hooks(options, name, step.args, output, tool_use_id)
+                await call_tool(options, self.tools[step.tool], step.args, tool_use_id)
             elif step.kind == "say":
                 yield AssistantMessage(content=[TextBlock(text=step.text)], model="stub")
             elif step.kind == "api_error":

@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import aliased
 
+from app.api.cases import customer_names_of
 from app.api.deps import AuthUser, Db
 from app.api.documents import CaseWithRerun, DocumentView, case_with_rerun, document_views
 from app.api.errors import ApiError
@@ -57,6 +58,7 @@ class CaseDetailOut(BaseModel):
     documents: list[DocumentView]
     current_run: RunDetail | None
     runs: list[RunHistory]
+    customer_names: list[str]
     versions: list[VersionHistory]
 
 
@@ -81,6 +83,7 @@ def case_detail(case_id: uuid.UUID, user: AuthUser, db: Db) -> CaseDetailOut:
         documents=document_views(db, case.id),
         current_run=RunDetail.model_validate(runs[0], from_attributes=True) if runs else None,
         runs=[RunHistory.model_validate(run, from_attributes=True) for run in runs],
+        customer_names=customer_names_of(db, case.id),
         versions=[
             VersionHistory(
                 version_no=version.version_no,

@@ -185,11 +185,66 @@ describe("S-02 新規案件ダイアログ", () => {
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
       name: "新しい案件",
       received_date: "2026-11-13",
+      customer_names: [],
     });
     expect(fetchMock.mock.calls[2][0]).toBe("/api/v1/cases/new/documents");
     const form = fetchMock.mock.calls[2][1].body as FormData;
     expect(form.get("version")).toBe("1");
     expect((form.get("files") as File).name).toBe("仕様書.pdf");
+  });
+
+  it("顧客名は 1 行に 1 社で送り、空の行は捨てる（E-24、R-02-6）", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json({ cases: [], has_running: false }))
+      .mockResolvedValueOnce(json({ case: summary({ id: "new", version: 1 }) }, 201));
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "＋ 新規案件" }));
+    fireEvent.change(screen.getByLabelText("案件名"), { target: { value: "新しい案件" } });
+    expect(screen.getByText("AI に渡す前に伏せ字にします")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("顧客名（任意）"), {
+      target: { value: " EPC-A 株式会社 \n\nNihon Plant\n" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "登録" }));
+
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/cases/new"));
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).customer_names).toEqual([
+      "EPC-A 株式会社",
+      "Nihon Plant",
+    ]);
+  });
+
+  it("顧客名が規則に反すると E-24 の直下（E-25）に文言を出す", async () => {
+    const message = "顧客名は 5 社までです";
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(json({ cases: [], has_running: false }))
+        .mockResolvedValueOnce(
+          json(
+            {
+              error: {
+                code: "E-VALIDATION",
+                message,
+                details: [{ field: "customer_names", rule: "R-02-6", message }],
+              },
+            },
+            400,
+          ),
+        ),
+    );
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "＋ 新規案件" }));
+    fireEvent.change(screen.getByLabelText("案件名"), { target: { value: "新しい案件" } });
+    fireEvent.click(screen.getByRole("button", { name: "登録" }));
+
+    await waitFor(() =>
+      expect(document.querySelector('[data-id="S-02.E-25"]')?.textContent).toBe(message),
+    );
+    expect(document.querySelector('[data-id="S-02.E-17"]')).toBeNull();
   });
 
   it("規則に反すると E-12 の直下（E-17）に文言を出し、ダイアログは開いたまま", async () => {

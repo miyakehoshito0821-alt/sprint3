@@ -149,7 +149,12 @@ def test_tc046_operations_are_refused_while_running_and_cancel_fails_the_run(
     refused = [
         client.patch(
             f"/api/v1/cases/{case_id}",
-            json={"name": "変える", "received_date": "2026-11-13", "version": version},
+            json={
+                "name": "変える",
+                "received_date": "2026-11-13",
+                "customer_names": [],
+                "version": version,
+            },
         ),
         client.post(
             f"/api/v1/cases/{case_id}/documents",

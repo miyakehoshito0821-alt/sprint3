@@ -827,14 +827,14 @@
 **Description:** 案件の顧客名（T-18。API-05・06・08、S-02.E-24・E-25、S-03.E-27・E-28）、伏せ字の対応表（顧客名 `[CLIENT_A]`〜、価格 `[PRICE_n]`、例は `[CLIENT_EXAMPLE]`・`[PRICE_EXAMPLE]`）、PostToolUse の `updatedToolOutput` で戻り値を伏せる（`on_failure="block"`）、ハーネスがサブエージェントへの入力を伏せる、トレースのフックも伏せてから書く、TOOL-10 が保存の前に戻す、PreToolUse で引数の伏せる前の値を拒む（GR-13）、失敗は MASKING_FAILED（S-03.E-16 の文言）。
 
 **Acceptance criteria:**
-- [ ] 伏せ字の規則（照らし合わせ・番号・戻す）が単体で通る（TC-163）
-- [ ] 顧客名・価格が、トレースの戻り値とサブエージェントへの入力（例を含む）に 0 件で、保存した値は元の値（TC-155〜TC-157）
-- [ ] 引数の伏せる前の値は拒まれて実行は続き、伏せる処理の失敗は MASKING_FAILED で止まる（TC-158、TC-159）
-- [ ] 顧客名を 0〜5 件入れて登録・変更でき、規則に反すると各文言が出る（TC-161）
-- [ ] S-02 の新規案件ダイアログ、S-03 の案件情報・失敗の理由が、直したモックと一致する
+- [x] 伏せ字の規則（照らし合わせ・番号・戻す）が単体で通る（TC-163）
+- [x] 顧客名・価格が、トレースの戻り値とサブエージェントへの入力（例を含む）に 0 件で、保存した値は元の値（TC-155〜TC-157）
+- [x] 引数の伏せる前の値は拒まれて実行は続き、伏せる処理の失敗は MASKING_FAILED で止まる（TC-158、TC-159）
+- [x] 顧客名を 0〜5 件入れて登録・変更でき、規則に反すると各文言が出る（TC-161）
+- [x] S-02 の新規案件ダイアログ、S-03 の案件情報・失敗の理由が、直したモックと一致する — 2026-11-18 エージェントが 1280 / 1920 で、ダイアログ（初期・顧客名の入力エラー）と、案件情報の顧客名・失敗（機密情報を伏せられなかった）を並べて確かめた
 
 **Verification:**
-- [ ] Tests pass: `docker compose exec backend uv run pytest tests/unit -k tc163 && docker compose exec backend uv run pytest tests/integration -k "tc161 or tc137" && docker compose exec backend uv run pytest tests/eval -m stub -k "tc155 or tc156 or tc157 or tc158 or tc159" && npm --prefix frontend run test`
+- [x] Tests pass: `docker compose exec backend uv run pytest tests/unit -k tc163 && docker compose exec backend uv run pytest tests/integration -k "tc161 or tc137" && docker compose exec backend uv run pytest tests/eval -m stub -k "tc155 or tc156 or tc157 or tc158 or tc159" && npm --prefix frontend run test`
 - [ ] Manual check（利用者が流す。費用は 2 回分）: 評価・実API を、顧客名を登録した回と、修正の例 10 件を入れた回で流す（TC-154、TC-160、N-15）
 
 **Dependencies:** Task 35

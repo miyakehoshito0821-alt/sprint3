@@ -157,7 +157,12 @@ export function CaseDetailView({ caseId }: { caseId: string }) {
               />
             </div>
             <div className="flex flex-col gap-5">
-              <CaseInfo key={`${detail.case.version}`} summary={detail.case} onSaved={reload} />
+              <CaseInfo
+                key={`${detail.case.version}`}
+                summary={detail.case}
+                customerNames={detail.customer_names}
+                onSaved={reload}
+              />
               <VersionHistoryCard versions={detail.versions} />
               <RunHistoryCard runs={detail.runs} />
             </div>

@@ -49,6 +49,7 @@ export type CaseDetail = {
   documents: DocumentView[];
   current_run: RunDetail | null;
   runs: RunHistory[];
+  customer_names: string[];
   versions: VersionHistory[];
 };
 
@@ -61,10 +62,11 @@ export function updateCase(
   version: number,
   name: string,
   receivedDate: string,
+  customerNames: string[],
 ): Promise<{ case: CaseSummary }> {
   return apiFetch(`/cases/${caseId}`, {
     method: "PATCH",
-    ...jsonBody({ version, name, received_date: receivedDate }),
+    ...jsonBody({ version, name, received_date: receivedDate, customer_names: customerNames }),
   });
 }
 

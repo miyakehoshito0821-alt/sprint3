@@ -76,6 +76,7 @@ function detail(over: Record<string, unknown> = {}, caseOver: Record<string, unk
     ],
     current_run: null,
     runs: [],
+    customer_names: ["EPC-A 株式会社", "Nihon Plant"],
     versions: [],
     ...over,
   };
@@ -149,7 +150,58 @@ describe("S-03 案件詳細: 案件情報と書類", () => {
       version: 3,
       name: "EPC-A 社 配管",
       received_date: "2026-11-13",
+      customer_names: ["EPC-A 株式会社", "Nihon Plant"],
     });
+  });
+
+  it("顧客名は 1 行に 1 社で出し、変えて保存すると API-08 に送る（E-27）", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json(detail()))
+      .mockResolvedValueOnce(json({ case: { ...detail().case, version: 4 } }))
+      .mockResolvedValueOnce(json(detail({}, { version: 4 })));
+    vi.stubGlobal("fetch", fetchMock);
+    renderView();
+    await waitFor(() => expect(q("S-03.E-25")).not.toBeNull());
+    const field = q("S-03.E-27") as HTMLTextAreaElement;
+    expect(field.value).toBe("EPC-A 株式会社\nNihon Plant");
+
+    fireEvent.change(field, { target: { value: "Nihon Plant\n \nK-Trading" } });
+    fireEvent.click(screen.getByRole("button", { name: "変更を保存" }));
+
+    await waitFor(() => expect(screen.getByText("案件情報を保存しました")).toBeTruthy());
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).customer_names).toEqual([
+      "Nihon Plant",
+      "K-Trading",
+    ]);
+  });
+
+  it("顧客名が規則に反すると E-28 に文言を出し、案件名の E-24 には出さない", async () => {
+    const message = "顧客名は 1 社 100 文字までです";
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(json(detail()))
+        .mockResolvedValueOnce(
+          json(
+            {
+              error: {
+                code: "E-VALIDATION",
+                message,
+                details: [{ field: "customer_names", rule: "R-02-6", message }],
+              },
+            },
+            400,
+          ),
+        ),
+    );
+    renderView();
+    await waitFor(() => expect(q("S-03.E-25")).not.toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "変更を保存" }));
+
+    await waitFor(() => expect(q("S-03.E-28")?.textContent).toBe(message));
+    expect(q("S-03.E-24")).toBeNull();
   });
 
   it("保存が規則に反すると E-24 に文言を出す", async () => {
@@ -180,6 +232,7 @@ describe("S-03 案件詳細: 案件情報と書類", () => {
     renderView();
     await waitFor(() => expect(q("S-03.E-25")).not.toBeNull());
     expect((q("S-03.E-02") as HTMLInputElement).disabled).toBe(true);
+    expect((q("S-03.E-27") as HTMLTextAreaElement).disabled).toBe(true);
     expect((q("S-03.E-06") as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(reason)).toBeTruthy();
     expect(qa("S-03.E-09").every((b) => (b as HTMLButtonElement).disabled)).toBe(true);

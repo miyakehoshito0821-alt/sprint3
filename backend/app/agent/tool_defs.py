@@ -15,6 +15,7 @@ from claude_agent_sdk import SdkMcpTool
 
 from app.agent.control import RunControl, Shutdown, Stop
 from app.agent.harness import Harness
+from app.agent.masking import Masker
 from app.agent.tools.context import RunContext, ToolError
 from app.agent.tools.delivery import normalize_delivery
 from app.agent.tools.documents import list_documents
@@ -87,8 +88,22 @@ def _sync(fn: Callable[..., Any]) -> Callable[..., Awaitable[Any]]:
     return run
 
 
+RESTORING = {"save_rows", "correct_item"}  # TOOL-10 は保存の前に伏せ字を元に戻す（R-18-4）
+
+
+def _restoring(masker: Masker, handler: Handler) -> Handler:
+    async def run(args: dict[str, Any]) -> Any:
+        return await handler(masker.restore_json(args))
+
+    return run
+
+
 def build_tools(
-    role: str, ctx: RunContext, control: RunControl, harness: Harness | None = None
+    role: str,
+    ctx: RunContext,
+    control: RunControl,
+    harness: Harness | None = None,
+    masker: Masker | None = None,
 ) -> list[SdkMcpTool[Any]]:
     """role は orchestrator / extractor / rereader。"""
     c = ctx
@@ -272,7 +287,13 @@ def build_tools(
             name=n,
             description=defs[n][0],
             input_schema=defs[n][1],
-            handler=_wrap(n, control, defs[n][2]),
+            handler=_wrap(
+                n,
+                control,
+                _restoring(masker, defs[n][2])
+                if masker is not None and n in RESTORING
+                else defs[n][2],
+            ),
         )
         for n in names
     ]

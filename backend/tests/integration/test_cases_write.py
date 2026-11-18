@@ -54,6 +54,7 @@ def test_tc006_registering_creates_an_unrun_case_with_creator_time_and_history(
         "name": "EPC-F 社 プラント配管",
         "received_date": "2026-11-13",
         "due_date": "2026-11-18",
+        "customer_names": [],
     }
 
 
@@ -109,7 +110,12 @@ def test_tc009_changing_received_date_recomputes_due_date_and_records_history(
     set_status(engine, case["id"], "確認中")
     response = client.patch(
         f"/api/v1/cases/{case['id']}",
-        json={"version": 1, "name": "変更した案件", "received_date": "2026-11-13"},
+        json={
+            "version": 1,
+            "name": "変更した案件",
+            "received_date": "2026-11-13",
+            "customer_names": [],
+        },
     )
     assert response.status_code == 200, response.text
     updated = response.json()["case"]
@@ -127,11 +133,13 @@ def test_tc009_changing_received_date_recomputes_due_date_and_records_history(
         "name": "変更する案件",
         "received_date": "2026-11-09",
         "due_date": "2026-11-12",
+        "customer_names": [],
     }
     assert history.after_data == {
         "name": "変更した案件",
         "received_date": "2026-11-13",
         "due_date": "2026-11-18",
+        "customer_names": [],
     }
 
 
@@ -144,7 +152,7 @@ def test_tc010_running_or_confirmed_cases_cannot_be_changed(
     set_status(engine, case["id"], status)
     response = client.patch(
         f"/api/v1/cases/{case['id']}",
-        json={"version": 1, "name": "別名", "received_date": "2026-11-13"},
+        json={"version": 1, "name": "別名", "received_date": "2026-11-13", "customer_names": []},
     )
     assert response.status_code == 409
     error = response.json()["error"]
@@ -161,7 +169,7 @@ def test_tc010_unrun_reviewing_or_failed_cases_can_be_changed(
     set_status(engine, case["id"], status)
     response = client.patch(
         f"/api/v1/cases/{case['id']}",
-        json={"version": 1, "name": "別名", "received_date": "2026-11-13"},
+        json={"version": 1, "name": "別名", "received_date": "2026-11-13", "customer_names": []},
     )
     assert response.status_code == 200
 
@@ -173,12 +181,22 @@ def test_tc090_stale_version_is_rejected_and_nothing_changes(
     case = create(client, "元の名前").json()["case"]
     first = client.patch(
         f"/api/v1/cases/{case['id']}",
-        json={"version": 1, "name": "先の変更", "received_date": "2026-11-13"},
+        json={
+            "version": 1,
+            "name": "先の変更",
+            "received_date": "2026-11-13",
+            "customer_names": [],
+        },
     )
     assert first.status_code == 200
     stale = client.patch(
         f"/api/v1/cases/{case['id']}",
-        json={"version": 1, "name": "後の変更", "received_date": "2026-11-13"},
+        json={
+            "version": 1,
+            "name": "後の変更",
+            "received_date": "2026-11-13",
+            "customer_names": [],
+        },
     )
     assert stale.status_code == 409
     assert stale.json()["error"]["code"] == "E-STALE"
@@ -194,7 +212,8 @@ def test_changing_to_another_cases_name_is_duplicate(client: TestClient) -> None
     create(client, "A")
     b = create(client, "B").json()["case"]
     response = client.patch(
-        f"/api/v1/cases/{b['id']}", json={"version": 1, "name": "A", "received_date": "2026-11-13"}
+        f"/api/v1/cases/{b['id']}",
+        json={"version": 1, "name": "A", "received_date": "2026-11-13", "customer_names": []},
     )
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "E-DUPLICATE-NAME"
@@ -204,7 +223,8 @@ def test_keeping_the_same_name_is_not_a_duplicate(client: TestClient) -> None:
     login(client)
     a = create(client, "A").json()["case"]
     response = client.patch(
-        f"/api/v1/cases/{a['id']}", json={"version": 1, "name": "A", "received_date": "2026-11-16"}
+        f"/api/v1/cases/{a['id']}",
+        json={"version": 1, "name": "A", "received_date": "2026-11-16", "customer_names": []},
     )
     assert response.status_code == 200
 
@@ -213,7 +233,7 @@ def test_unknown_case_is_not_found(client: TestClient) -> None:
     login(client)
     response = client.patch(
         "/api/v1/cases/00000000-0000-4000-8000-000000000000",
-        json={"version": 1, "name": "A", "received_date": "2026-11-13"},
+        json={"version": 1, "name": "A", "received_date": "2026-11-13", "customer_names": []},
     )
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "E-NOT-FOUND"

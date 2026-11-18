@@ -21,10 +21,9 @@ from claude_agent_sdk import (
     ThinkingBlock,
     ToolUseBlock,
 )
-from claude_agent_sdk.types import PreToolUseHookInput
 
 from app.agent.client import tool_full_name
-from app.agent.stub import _run_hooks, run_post_hooks
+from app.agent.stub import call_tool
 
 _DONE = object()
 
@@ -54,16 +53,7 @@ class Llm:
                 message_id=tool_use_id,
             )
         )
-        common = {"session_id": "stub", "transcript_path": "", "cwd": "", "tool_name": name}
-        await _run_hooks(
-            self.options,
-            PreToolUseHookInput(
-                hook_event_name="PreToolUse", tool_input=args, tool_use_id=tool_use_id, **common
-            ),
-            tool_use_id,
-        )
-        output = await self.runner.tools[tool].handler(args)
-        await run_post_hooks(self.options, name, args, output, tool_use_id)
+        output = await call_tool(self.options, self.runner.tools[tool], args, tool_use_id)
         text = output["content"][-1].get("text", "")
         if output.get("is_error"):
             return {"error": text}

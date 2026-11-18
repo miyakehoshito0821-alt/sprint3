@@ -12,9 +12,10 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.agent.control import RunControl
+from app.agent.control import RunControl, Stop
 from app.agent.examples import Example
 from app.agent.guardrails import refine_allowed
+from app.agent.masking import ExampleMasker, Masker
 from app.agent.tools.context import RunContext, ToolError, document_in_run
 from app.agent.tools.documents import list_documents
 from app.agent.tools.eml import body_lines
@@ -34,9 +35,13 @@ class Harness:
         trace: TraceWriter,
         run_subagent: SubagentRunner,
         examples: list[Example] | None = None,
+        masker: Masker | None = None,
+        example_customers: dict[uuid.UUID, list[str]] | None = None,
     ) -> None:
         self.ctx = ctx
         self.examples = examples or []
+        self.masker = masker
+        self.example_customers = example_customers or {}
         self.control = control
         self.trace = trace
         self.run_subagent = run_subagent
@@ -47,7 +52,7 @@ class Harness:
             self.control.check()
             self.trace.write("subagent_started", role=role, key=key)
             try:
-                await self.run_subagent(role, payload)
+                await self.run_subagent(role, self._masked(payload))
             finally:
                 self.trace.write("subagent_finished", role=role, key=key)
 
@@ -109,8 +114,31 @@ class Harness:
         return payloads
 
     def past_corrections(self) -> list[dict[str, Any]]:
-        """抽出・再読サブエージェントに渡す修正の例（R-17-3, R-17-4）。"""
-        return [example.payload() for example in self.examples]
+        """抽出・再読サブエージェントに渡す修正の例（R-17-3, R-17-4）。
+
+        例の元の案件の顧客名と価格は [CLIENT_EXAMPLE]・[PRICE_EXAMPLE] にする（ADR-011）。
+        """
+        corrections = []
+        for example in self.examples:
+            payload = example.payload()
+            names = self.example_customers.get(example.case_id, [])
+            if self.masker is not None:
+                try:
+                    payload = ExampleMasker(names).mask_json(payload)
+                except Exception:
+                    raise Stop("MASKING_FAILED") from None
+            corrections.append(payload)
+        return corrections
+
+    def _masked(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """サブエージェントへの入力を伏せる（GR-12）。伏せられなければ止める（R-18-6）。"""
+        if self.masker is None:
+            return payload
+        try:
+            masked: dict[str, Any] = self.masker.mask_json(payload)
+        except Exception:
+            raise Stop("MASKING_FAILED") from None
+        return masked
 
     async def extract_documents(self, doc_ids: list[str]) -> dict[str, Any]:
         self._check_unread(doc_ids)

@@ -64,6 +64,7 @@ function detail(caseOver: Record<string, unknown> = {}, currentRun: unknown = nu
     documents: [DOCUMENT],
     current_run: currentRun,
     runs: currentRun ? [currentRun] : [],
+    customer_names: [],
     versions: [],
   };
 }
@@ -255,6 +256,12 @@ describe("S-03 実行の欄", () => {
     await waitFor(() => expect(q("S-03.E-16")?.textContent).toContain("利用者が中止"));
     expect(calls(fetchMock, "POST")[0][0]).toBe("/api/v1/cases/c1/runs/current/cancel");
     expect(q("S-03.E-12")?.textContent).toBe("再実行");
+  });
+
+  it("伏せ字の失敗は「機密情報を伏せられなかったため…」と出す（R-18-6）", () => {
+    expect(failureReason("MASKING_FAILED", null)).toBe(
+      "機密情報を伏せられなかったため、実行を止めました。もう一度実行してください",
+    );
   });
 
   it.each(Object.keys(FAILURE_REASONS))("失敗の理由 %s を 04 の文言どおりに出す", async (code) => {
