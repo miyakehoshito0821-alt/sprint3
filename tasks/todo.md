@@ -846,8 +846,8 @@
 **Estimated scope:** M
 
 ### Checkpoint F: 追加の完了
-- [ ] TC-058、TC-151〜TC-163 が Pass（TC-154・TC-160 は利用者が流して記録する）
-- [ ] 既存の TC-001〜TC-150 が引き続き Pass し、every-commit の検査がすべて通る
+- [ ] TC-058、TC-151〜TC-163 が Pass（TC-154・TC-160 は利用者が流して記録する） — 2026-11-18 自動のものはすべて Pass。TC-154・TC-160 は `docker compose exec backend uv run pytest tests/eval -m real_api -k "tc154 or tc160" -s` で利用者が流す
+- [x] 既存の TC-001〜TC-150 が引き続き Pass し、every-commit の検査がすべて通る — 2026-11-18 Task 36 のあとに全検査・E2E を流して確かめた
 - [ ] TC-140〜TC-142 の変わった状態の見た目の一致を人が確認した
 - [ ] 利用者のレビュー
 
