@@ -812,7 +812,7 @@
 
 **Verification:**
 - [x] Tests pass: `docker compose exec backend uv run pytest tests/integration -k "tc151 or tc162 or tc137" && docker compose exec backend uv run pytest tests/eval -m stub -k "tc152 or tc153" && npm --prefix frontend run test`
-- [ ] Manual check: 評価・実API で例の有り無しを並べる（TC-154。Task 36 のあとにまとめて利用者が流す）
+- [x] Manual check: 評価・実API で例の有り無しを並べる（TC-154。Task 36 のあとにまとめて利用者が流す） — 2026-11-18 利用者が流し、5 件 Pass
 
 **Dependencies:** Task 37
 
@@ -835,7 +835,7 @@
 
 **Verification:**
 - [x] Tests pass: `docker compose exec backend uv run pytest tests/unit -k tc163 && docker compose exec backend uv run pytest tests/integration -k "tc161 or tc137" && docker compose exec backend uv run pytest tests/eval -m stub -k "tc155 or tc156 or tc157 or tc158 or tc159" && npm --prefix frontend run test`
-- [ ] Manual check（利用者が流す。費用は 2 回分）: 評価・実API を、顧客名を登録した回と、修正の例 10 件を入れた回で流す（TC-154、TC-160、N-15）
+- [x] Manual check（利用者が流す。費用は 2 回分）: 評価・実API を、顧客名を登録した回と、修正の例 10 件を入れた回で流す（TC-154、TC-160、N-15） — 2026-11-18 利用者が流し、10 件 Pass（TC-160 の 03 はテストが画像の base64 を検索していた誤りを 6c0c4bb で直して流し直した）
 
 **Dependencies:** Task 35
 
@@ -846,7 +846,7 @@
 **Estimated scope:** M
 
 ### Checkpoint F: 追加の完了
-- [ ] TC-058、TC-151〜TC-163 が Pass（TC-154・TC-160 は利用者が流して記録する） — 2026-11-18 自動のものはすべて Pass。TC-154・TC-160 は `docker compose exec backend uv run pytest tests/eval -m real_api -k "tc154 or tc160" -s` で利用者が流す
+- [x] TC-058、TC-151〜TC-163 が Pass（TC-154・TC-160 は利用者が流して記録する） — 2026-11-18 自動のものはすべて Pass。TC-154・TC-160 も利用者が流して 10 件 Pass
 - [x] 既存の TC-001〜TC-150 が引き続き Pass し、every-commit の検査がすべて通る — 2026-11-18 Task 36 のあとに全検査・E2E を流して確かめた
 - [ ] TC-140〜TC-142 の変わった状態の見た目の一致を人が確認した
 - [ ] 利用者のレビュー
