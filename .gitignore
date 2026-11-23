@@ -12,3 +12,6 @@ __pycache__/
 # トレース（trace_storage のボリューム。中身は社外秘を含む）
 backend/traces/*
 !backend/traces/.gitkeep
+
+# Claude Code のフックの状態（stop-verify の指紋。.claude/hooks/stop-verify.sh）
+.claude/.state/
